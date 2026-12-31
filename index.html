@@ -89,6 +89,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 .lane{position:relative;height:56px;border-radius:14px;background:rgba(255,255,255,.08);margin:12px 0;overflow:hidden}
 .lane u{position:absolute;left:38px;top:0;bottom:0;width:4px;background:var(--gold);box-shadow:0 0 12px var(--gold)}
 .lane i{position:absolute;top:10px;font-style:normal;font-size:30px;margin-left:-10px;color:#fff;transition:opacity .2s}
+#quitBtn{position:fixed;top:calc(env(safe-area-inset-top) + 14px);right:14px;padding:9px 14px;border-radius:999px;background:rgba(216,48,59,.9);border:2px solid #ff9a9a;font-weight:800;font-size:14px}
 </style>
 </head>
 <body>
@@ -106,7 +107,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 <div id="score" class="hide"></div>
 <button id="throwBtn" class="hide">❄️<br>던지기</button>
 <div id="danceUI" class="hide"><button data-m="L" style="background:#d8303b">🙋<br>왼팔</button><button data-m="R" style="background:#3b6fd8">🙋‍♂️<br>오른팔</button><button data-m="J" style="background:#2f9e6b">⬆️<br>점프</button><button data-m="S" style="background:#c99a1a">🌀<br>빙글</button></div>
-<div id="panel" class="hide"></div><div id="bigTxt"></div><div id="splat"></div>
+<div id="panel" class="hide"></div><button id="quitBtn" class="hide">✕ 그만하기</button><div id="bigTxt"></div><div id="splat"></div>
 <div id="load">LOADING WORLD</div>
 
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
@@ -820,6 +821,225 @@ $('gList').addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(
   if(b.dataset.g==='sleep'){if(!invited){toast('먼저 산타를 만나 인사해요!');return;}$('mission').classList.add('fold');dialog('산타','벌써 잘 시간이구나! 오늘 정말 재밌었다. 마지막으로 코코아 한 잔 할까?',[['더 놀래요!',closeDlg],['좋아요, 잘 자요!',()=>{closeDlg();ending('win');},true]]);return;}
   startGame(b.dataset.g);});
 
+/* ================= 놀이 80개 추가 (틀 + 변형) ================= */
+const emoTex={};
+function emoSprite(e,s=1.6){const t=emoTex[e]||(emoTex[e]=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');x.font='96px serif';x.textAlign='center';x.textBaseline='middle';x.fillText(e,64,70);return new THREE.CanvasTexture(c);})());
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true,depthWrite:false}));sp.scale.set(s,s,1);return sp;}
+const pick=a=>a[Math.random()*a.length|0];
+const shuffle=a=>a.slice().sort(()=>Math.random()-.5);
+const ADD=g=>GAMES.push(g);
+
+/* A. 모으기 (땅에 있는 것 / 하늘에서 떨어지는 것) */
+function collectT(id,icon,name,o){ADD({id,icon,name,where:'out',start(){
+  let n=0,time=o.time,sp=0;const items=[];
+  const spawn=()=>{const p=player.position.clone().add(new THREE.Vector3(R(-11,11),0,R(-11,11)));const [x,z]=collide(p.x,p.z);const s=emoSprite(o.e,o.size||1.6);s.position.set(x,o.fall?R(16,24):1.1,z);gAdd(s);items.push(s);};
+  gStart(id,{goal:o.goal+'개 '+(o.fall?'받기':'모으기')+'!',upd(dt){time-=dt;setScore(`${o.e} <b>${n}</b>/${o.goal} · ⏱ <b>${fmt(time)}</b>`);
+    if(o.fall){sp-=dt;if(sp<=0){sp=o.every||1;spawn();}}
+    for(let i=items.length-1;i>=0;i--){const s=items[i];if(o.fall)s.position.y-=dt*(o.speed||6);else s.position.y=1.1+Math.sin(clock*3+i)*.2;
+      if(s.position.y<3.5&&Math.hypot(s.position.x-player.position.x,s.position.z-player.position.z)<1.8){n++;tone(900+n*40,.12,'triangle',.08);burst(s.position.x,s.position.y,s.position.z,12,o.cols||[0xffd36b,0xffffff]);scene.remove(s);items.splice(i,1);if(n===Math.ceil(o.goal/2))say(pick(['절반이다! 호호호!','잘한다 잘해!','이 속도면 금방이겠는걸?']),santa,1.3);}
+      else if(o.fall&&s.position.y<0){scene.remove(s);items.splice(i,1);}}
+    if(n>=o.goal)return gEnd(o.win);if(time<=0)return gEnd(`${n}개 모았구나! ${o.lose||'다음엔 더 잘할 거야!'}`,n>0);}});
+  if(!o.fall)for(let i=0;i<o.goal+4;i++)spawn();
+  say(o.say);}});}
+collectT('c_candy','🍬','사탕 비 받기',{e:'🍬',goal:10,time:35,fall:1,every:.8,say:'하늘에서 사탕이 내린다! 받아 먹으렴!',win:'사탕 10개! 이빨 잘 닦아야 한다~ 호호호!'});
+collectT('c_bell','🔔','종 모으기',{e:'🔔',goal:8,time:40,say:'썰매 종이 마당에 다 떨어졌단다! 주워 주렴!',win:'종을 다 찾았다! 이제 썰매가 딸랑딸랑 울리겠구나!'});
+collectT('c_mitten','🧤','장갑 짝 찾기',{e:'🧤',goal:8,time:40,say:'엘프들 장갑이 다 날아갔어! 찾아 주렴!',win:'장갑을 다 찾았구나! 엘프들 손이 따뜻하겠다!'});
+collectT('c_cookie','🍪','쿠키 비 받기',{e:'🍪',goal:10,time:35,fall:1,every:.8,speed:7,say:'쿠키가 하늘에서 쏟아진다! 호호호!',win:'쿠키 10개! 우유는 내가 준비하마!'});
+collectT('c_orn','🔴','트리 장식 줍기',{e:'🔴',goal:8,time:40,say:'트리 장식이 바람에 날아갔단다!',win:'장식을 다 찾았구나! 트리가 좋아하겠다!'});
+collectT('c_gift','🎁','떨어지는 선물 받기',{e:'🎁',goal:8,time:40,fall:1,every:1,say:'썰매에서 선물이 떨어진다! 받아 줘!',win:'선물을 하나도 안 깨뜨리고 다 받았구나!'});
+collectT('c_gold','✨','금빛 눈송이 받기',{e:'✨',goal:10,time:35,fall:1,every:.7,speed:3,say:'금빛 눈송이는 행운을 준단다!',win:'행운이 10배! 올해 좋은 일만 생길 거야!'});
+collectT('c_heart','💖','마음 모으기',{e:'💖',goal:10,time:40,say:'마을 사람들 마음이 여기저기 떨어져 있구나!',win:'따뜻한 마음을 다 모았구나. 고맙다!'});
+collectT('c_sock','🧦','양말 찾기',{e:'🧦',goal:8,time:40,say:'빨래 널다가 양말이 다 날아갔어! 호호호!',win:'양말을 다 찾았다! 이제 선물 넣을 수 있겠구나!'});
+collectT('c_carrot','🥕','방울이 간식 줍기',{e:'🥕',goal:10,time:40,say:'방울이 간식 당근을 주워 주렴!',win:'당근 10개! 방울이가 춤을 추겠구나!'});
+collectT('c_choco','🍫','초콜릿 비 받기',{e:'🍫',goal:10,time:35,fall:1,every:.75,say:'초콜릿 비다! 녹기 전에 받으렴!',win:'초콜릿 10개! 하나만 나 줄래? 호호호!'});
+collectT('c_star2','⭐','떨어진 별 줍기',{e:'⭐',goal:8,time:40,say:'트리 꼭대기 별들이 마당에 떨어졌어!',win:'별을 다 주웠구나! 반짝반짝!'});
+collectT('c_pine','🌰','솔방울 줍기',{e:'🌰',goal:10,time:40,say:'솔방울로 장식을 만들 거란다!',win:'솔방울 10개! 멋진 장식을 만들자꾸나!'});
+collectT('c_ice','💎','얼음 보석 받기',{e:'💎',goal:8,time:35,fall:1,every:.9,speed:8,say:'하늘에서 얼음 보석이 떨어진다!',win:'얼음 보석을 다 받았구나! 눈이 부시다!'});
+
+/* B. 타이밍 */
+function timingT(id,icon,name,o){ADD({id,icon,name,where:o.where,start(){gStart(id,{move:false});
+  timing({title:icon+' '+name,hint:o.hint,btn:o.btn,rounds:o.rounds||3,zone:o.zone||.18,speed:o.speed||1.1,
+    result:ok=>{if(ok){ding();toast(o.ok);say(pick(['완벽해!','바로 그거야!','호호호! 잘한다!']),santa,1.2);}else{tone(180,.3,'sawtooth',.06);toast(o.bad);say(pick(['괜찮아, 다시!','아깝다~','호호호! 괜찮단다!']),santa,1.2);}},
+    done:g=>gEnd(g>=Math.ceil((o.rounds||3)/2)?o.win:`${g}번 성공! 그래도 정말 잘했단다~`,true)});
+  say(o.say);}});}
+timingT('t_cocoa','☕','코코아 타기',{where:'in',hint:'컵이 넘치기 전에 멈춰!',btn:'☕<br>멈춰',ok:'딱 알맞아! ☕',bad:'넘쳤다!',say:'코코아 한 잔 타 주겠니?',win:'세상에서 제일 맛있는 코코아구나!'});
+timingT('t_pancake','🥞','팬케이크 뒤집기',{where:'in',hint:'노릇할 때 뒤집어!',btn:'🥞<br>뒤집기',zone:.15,ok:'완벽한 뒤집기!',bad:'앗, 바닥에 떨어졌다!',say:'아침 팬케이크를 만들어 볼까?',win:'팬케이크 탑이 생겼구나! 호호호!'});
+timingT('t_ginger','🧑‍🍳','진저브레드 굽기',{where:'in',hint:'초록 칸에서 오븐을 열어!',btn:'🍞<br>꺼내기',ok:'바삭바삭!',bad:'타 버렸다…',say:'진저브레드 맨을 구워 보자!',win:'진저브레드 맨들이 웃고 있구나!'});
+timingT('t_chestnut','🌰','군밤 굽기',{where:'in',hint:'톡 터지기 직전에!',btn:'🌰<br>꺼내기',zone:.14,speed:1.3,ok:'고소하다!',bad:'펑! 터졌다!',say:'벽난로에 군밤 구워 먹자!',win:'군밤 냄새가 집 안 가득하구나!'});
+timingT('t_star','🌟','트리 꼭대기 별 달기',{where:'in',hint:'흔들리는 별이 가운데 올 때!',btn:'🌟<br>달기',zone:.12,rounds:3,ok:'정확히 꽂혔다!',bad:'삐뚤어졌다~',say:'트리 꼭대기에 별을 달아 주렴!',win:'별이 반듯하게 달렸구나! 최고야!'});
+timingT('t_ribbon','🎀','리본 묶기',{hint:'리본이 예쁘게 모일 때!',btn:'🎀<br>묶기',rounds:4,ok:'예쁜 리본!',bad:'풀려 버렸다!',say:'선물 리본 좀 묶어 주렴!',win:'리본이 하나같이 예쁘구나!'});
+timingT('t_sled','🛷','썰매 출발 타이밍',{where:'out',hint:'순록이 발을 맞출 때 출발!',btn:'🛷<br>출발',rounds:4,speed:1.4,ok:'쌩~ 출발!',bad:'순록이 넘어졌다!',say:'썰매 출발 신호를 맞춰 보렴!',win:'완벽한 출발! 우리 썰매팀에 들어오렴!'});
+timingT('t_bell','🔔','종 치기',{hint:'추가 가운데 올 때 쳐!',btn:'🔔<br>땡!',rounds:5,zone:.16,ok:'댕~ 맑은 소리!',bad:'둔탁한 소리…',say:'크리스마스 종을 울려 보자!',win:'마을 끝까지 종소리가 울렸구나!'});
+timingT('t_turkey','🍗','통닭 굽기',{where:'in',hint:'노릇노릇할 때 꺼내!',btn:'🍗<br>꺼내기',ok:'겉바속촉!',bad:'새까맣다!',say:'크리스마스 저녁을 준비하자꾸나!',win:'오늘 저녁은 잔칫날이구나! 호호호!'});
+timingT('t_land','🏠','지붕 착지',{where:'out',hint:'지붕 위에 올 때 착지!',btn:'🛬<br>착지',zone:.15,speed:1.3,ok:'사뿐히 착지!',bad:'눈더미에 쿵!',say:'썰매로 지붕에 내려앉는 연습이란다!',win:'착지 실력이 나보다 낫구나!'});
+
+/* C. 연타 */
+function rushT(id,icon,name,o){ADD({id,icon,name,start(){let n=0,time=o.time||10;gStart(id,{move:false});
+  const draw=()=>pan(`<h3>${icon} ${name}</h3><p>${time|0}초 안에 ${o.goal}번!</p><div class="tbar"><i style="left:0;width:${Math.min(100,n/o.goal*100)}%;background:${o.col||'#ff5d73'}"></i></div><p class="sm">${n} / ${o.goal}</p>`);
+  draw();bigBtn(o.btn,()=>{if(!G||G.id!==id)return;n++;tone(500+n*8,.04,'square',.04);draw();if(n%12===0)say(pick(['힘내라!','오오오!','빠르다 빨라!','거의 다 왔다!']),santa,.8);if(n>=o.goal)gEnd(o.win);});
+  G.upd=dt=>{time-=dt;setScore(`⏱ <b>${fmt(time)}</b>`);if(time<=0)gEnd(`${n}번! 정말 열심히 했구나~`,n>0);};say(o.say);}});}
+rushT('r_wood','🪓','장작 패기',{btn:'🪓<br>탁!',goal:35,say:'벽난로 장작이 다 떨어졌단다!',win:'장작이 산더미구나! 겨울 내내 따뜻하겠다!',col:'#c98a4a'});
+rushT('r_snowball','⚪','눈 뭉치기',{btn:'⚪<br>꾹!',goal:40,say:'제일 큰 눈덩이를 만들어 보렴!',win:'집채만 한 눈덩이구나! 호호호!',col:'#bfe0ff'});
+rushT('r_bell','🔔','종 흔들기',{btn:'🔔<br>딸랑',goal:45,say:'종을 신나게 흔들어 보렴!',win:'딸랑딸랑! 순록들이 다 깨어났구나!',col:'#ffd36b'});
+rushT('r_push','🛷','썰매 밀기',{btn:'💪<br>영차!',goal:40,say:'썰매가 눈에 빠졌단다! 밀어 줘!',win:'썰매가 쑥 빠졌다! 힘이 장사로구나!',col:'#d62839'});
+rushT('r_balloon','🎈','풍선 불기',{btn:'🎈<br>후~',goal:30,time:8,say:'파티 풍선을 불어 보자!',win:'뻥 터지기 직전이야! 호호호!',col:'#ff7bc8'});
+rushT('r_chimney','🧹','굴뚝 청소',{btn:'🧹<br>싹싹',goal:40,say:'굴뚝이 막히면 내가 못 들어간단다!',win:'굴뚝이 반짝반짝! 이제 쑥 내려갈 수 있겠다!',col:'#888'});
+rushT('r_stamp','📮','편지 도장 찍기',{btn:'📮<br>쾅!',goal:40,say:'아이들 편지에 답장 도장 찍자!',win:'편지 답장 완료! 아이들이 기뻐하겠구나!',col:'#4a7bd8'});
+rushT('r_brush','🪮','방울이 빗질하기',{btn:'🪮<br>슥슥',goal:35,say:'방울이 털을 빗겨 주렴!',win:'방울이 털이 비단 같구나! 흐히힝~',col:'#9a6640'});
+
+/* D. OX 퀴즈 */
+function quizT(id,icon,name,Q){ADD({id,icon,name,start(){let i=0,ok=0,lock=false;gStart(id,{move:false});const qs=shuffle(Q).slice(0,6);
+  const draw=(m='')=>pan(`<h3>${icon} ${name} ${i+1}/${qs.length}</h3><div class="big2" style="font-size:19px">${qs[i][0]}</div><p>${m}</p><div class="pr"><button class="pbtn" data-a="1" style="background:#2f9e6b">⭕</button><button class="pbtn" data-a="0" style="background:#d8303b">❌</button></div>`);
+  draw();panel.onclick=e=>{const b=e.target.closest('[data-a]');if(!b||!G||G.id!==id||lock)return;const r=+b.dataset.a===qs[i][1];if(r){ok++;ding();say('딩동댕!',santa,1);}else{tone(200,.3,'sawtooth',.06);say('땡! 호호호!',santa,1);}
+    lock=true;setTimeout(()=>{if(!G||G.id!==id)return;lock=false;i++;if(i>=qs.length)return gEnd(`${qs.length}문제 중 ${ok}개 정답! ${ok>=5?'박사님이시구나!':'잘했단다!'}`);draw(r?'정답!':'땡!');},800);};
+  say('퀴즈 시간이다! 호호호!');}});}
+quizT('q_animal','🐧','겨울 동물 퀴즈',[['펭귄은 날지 못하는 새이다.',1],['북극곰의 털 아래 피부는 검은색이다.',1],['순록은 사슴과 동물이다.',1],['곰은 겨울에 겨울잠을 자기도 한다.',1],['펭귄은 주로 북극에 산다.',0],['순록은 암컷만 뿔이 난다.',0],['다람쥐는 겨울을 대비해 먹이를 모아 둔다.',1],['북극여우는 겨울에 털이 하얘진다.',1]]);
+quizT('q_snow','❄️','눈과 얼음 퀴즈',[['물은 0도에서 언다.',1],['얼음은 물에 가라앉는다.',0],['눈 결정은 대부분 육각형 모양이다.',1],['고드름은 녹은 물이 다시 얼면서 생긴다.',1],['눈은 하늘에서 비가 얼어서만 생긴다.',0],['소금을 뿌리면 얼음이 더 잘 녹는다.',1],['얼음은 물보다 가볍다.',1],['눈사람은 따뜻한 날 더 오래 버틴다.',0]]);
+quizT('q_world','🌍','세계의 크리스마스 퀴즈',[['호주는 크리스마스가 여름이다.',1],['크리스마스는 12월 25일이다.',1],['크리스마스 트리는 보통 소나무나 전나무 같은 상록수로 만든다.',1],['남반구에서는 크리스마스에 눈이 오는 곳이 많다.',0],['크리스마스 이브는 12월 24일이다.',1],['한국에서 크리스마스는 공휴일이다.',1]]);
+quizT('q_pole','🧭','북극 남극 퀴즈',[['남극은 대륙이다.',1],['북극에는 펭귄이 산다.',0],['남극에는 북극곰이 산다.',0],['극지방에는 해가 지지 않는 백야가 있다.',1],['북극은 대부분 바다가 얼어 있는 곳이다.',1],['남극이 북극보다 더 춥다.',1]]);
+quizT('q_sky','🌌','밤하늘 퀴즈',[['달은 스스로 빛을 낸다.',0],['별똥별은 우주 먼지가 대기에 타면서 빛나는 것이다.',1],['오로라는 극지방에서 잘 보인다.',1],['태양도 별이다.',1],['북극성은 북쪽 하늘에 있다.',1],['달은 지구보다 크다.',0]]);
+quizT('q_santa','🎅','산타 마을 퀴즈',[['이 게임의 순록 이름은 방울이다.',1],['산타 집 지붕은 분홍색이다.',1],['방울이 목에는 금방울이 달려 있다.',1],['산타 집 문에는 리스가 걸려 있다.',1],['산타 집 앞에는 눈사람이 있다.',1],['방울이는 브로콜리를 제일 좋아한다.',0]]);
+quizT('q_food','🍪','간식 퀴즈',[['초콜릿은 카카오 열매로 만든다.',1],['우유는 소에게서 얻는다.',1],['당근은 땅속에서 자란다.',1],['마시멜로는 불에 구우면 부풀어 오른다.',1],['쿠키는 보통 오븐에 굽는다.',1],['사탕수수에서 설탕을 얻을 수 있다.',1],['바나나는 땅속에서 자란다.',0]]);
+quizT('q_body','🧣','겨울 건강 퀴즈',[['추운 날엔 모자를 쓰면 따뜻하다.',1],['손을 자주 씻으면 감기 예방에 좋다.',1],['추울 때 몸이 떨리는 건 열을 내려는 것이다.',1],['겨울엔 물을 안 마셔도 괜찮다.',0],['장갑을 끼면 손이 덜 시리다.',1],['눈을 오래 맨눈으로 보면 눈이 부실 수 있다.',1]]);
+
+/* E. 카드 짝 맞추기 */
+function memoryT(id,icon,name,E){ADD({id,icon,name,start(){let cards=shuffle([...E,...E]).map(e=>({e})),tries=0,pk=[],lock=false;gStart(id,{move:false});
+  const cols=E.length>6?4:4;const draw=()=>pan(`<h3>${icon} ${name}</h3><p>뒤집은 횟수 ${tries}</p><div class="cards" style="grid-template-columns:repeat(${cols},1fr)">${cards.map((c,i)=>`<button class="card ${c.o||c.d?'on':''}" data-c="${i}">${c.o||c.d?c.e:'❄'}</button>`).join('')}</div>`);
+  draw();panel.onclick=ev=>{const b=ev.target.closest('[data-c]');if(!b||!G||G.id!==id||lock)return;const c=cards[+b.dataset.c];if(c.o||c.d)return;c.o=1;pk.push(c);tone(700,.08,'sine',.06);draw();
+    if(pk.length===2){tries++;const [a,b2]=pk;pk=[];if(a.e===b2.e){a.d=b2.d=1;ding();draw();if(cards.every(c=>c.d))setTimeout(()=>gEnd(`${tries}번 만에 다 맞혔구나! 기억력 짱!`),600);}else{lock=true;setTimeout(()=>{a.o=b2.o=0;lock=false;if(G&&G.id===id)draw();},700);}}};
+  say('짝을 찾아 보렴! 호호호!');}});}
+memoryT('m_food','🍰','간식 짝 맞추기',['🍪','🍫','🍬','🧁','🍰','🥛']);
+memoryT('m_animal','🐻','겨울 동물 짝 맞추기',['🐧','🐻‍❄️','🦌','🦊','🐰','🦉']);
+memoryT('m_toy','🧸','장난감 짝 맞추기',['🧸','🚂','🪀','🎲','🪁','🎮']);
+memoryT('m_winter','🧣','겨울 옷 짝 맞추기',['🧣','🧤','🧥','🥾','🎿','🧦']);
+memoryT('m_big','🎄','큰 판 짝 맞추기',['🎄','🎅','🦌','⛄','🎁','⭐','🔔','🕯']);
+memoryT('m_music','🎺','악기 짝 맞추기',['🎺','🥁','🎻','🎹','🎷','🪗']);
+memoryT('m_sky','🌙','밤하늘 짝 맞추기',['🌙','⭐','☄️','🌌','🪐','✨']);
+memoryT('m_mini','🎀','쉬운 판 짝 맞추기',['🎀','🎁','🧦','🔔']);
+
+/* F. 캐럴 리듬 (옛 캐럴 멜로디) */
+const NT={C4:262,D4:294,E4:330,F4:349,Fs4:370,G4:392,A4:440,B4:494,C5:523,D5:587,E5:659,F5:698,G5:784};
+function rhythmT(id,name,mel,beat=.42){ADD({id,icon:'🎶',name,start(){
+  const notes=[];let tt=1.5;for(const [k,d] of mel){notes.push({f:NT[k],t:tt});tt+=d*beat;}let time=0,score=0;const end=tt+1;gStart(id,{move:false});
+  pan(`<h3>🎶 ${name}</h3><p>음표가 금색 선에 닿을 때 눌러!</p><div class="lane" id="lane"><u></u></div><p class="sm" id="judge">&nbsp;</p>`);
+  const lane=$('lane');notes.forEach(n=>{const d=document.createElement('i');d.textContent='♪';lane.appendChild(d);n.el=d;});
+  bigBtn('🎵<br>탭!',()=>{if(!G||G.id!==id)return;let best=null,bd=9;for(const n of notes)if(!n.hit&&!n.miss){const d=Math.abs(n.t-time);if(d<bd){bd=d;best=n;}}
+    const j=$('judge');if(best&&bd<.25){best.hit=1;best.el.style.opacity=0;tone(best.f*2,.3,'triangle',.12);const p=bd<.1?2:1;score+=p;j.textContent=p===2?'퍼펙트! ✨':'좋아요!';}else{j.textContent='삐끗!';tone(150,.1,'sawtooth',.04);}});
+  G.upd=dt=>{time+=dt;for(const n of notes){n.el.style.left=((n.t-time)*180+40)+'px';if(!n.hit&&!n.miss&&time-n.t>.25){n.miss=1;n.el.style.opacity=.25;}}
+    setScore(`점수 <b>${score}</b>/${notes.length*2}`);santa.userData.arms[0].rotation.z=-.2-Math.abs(Math.sin(time*7.5))*.8;
+    if(time>end)gEnd(score>=notes.length*1.4?'완벽한 노래였어! 호호호!':`${score}점! 즐겁게 불렀으면 됐단다~`,true);};
+  say('같이 노래하자! 랄랄라~');}});}
+rhythmT('s_wish','위 위시 유 어 메리 크리스마스',[['D4',1],['G4',1],['G4',.5],['A4',.5],['G4',.5],['Fs4',.5],['E4',1],['E4',1],['E4',1],['A4',1],['A4',.5],['B4',.5],['A4',.5],['G4',.5],['Fs4',1],['D4',1]]);
+rhythmT('s_deck','덱 더 홀스',[['D5',1.5],['C5',.5],['B4',1],['A4',1],['G4',1],['A4',1],['B4',1],['G4',1],['A4',.5],['B4',.5],['C5',.5],['A4',.5],['B4',1.5],['A4',.5],['G4',1],['Fs4',1],['G4',2]]);
+rhythmT('s_silent','고요한 밤',[['G4',1.5],['A4',.5],['G4',1],['E4',3],['G4',1.5],['A4',.5],['G4',1],['E4',3],['D5',2],['D5',1],['B4',3],['C5',2],['C5',1],['G4',3]],.36);
+rhythmT('s_joy','기쁘다 구주 오셨네',[['C5',2],['B4',1.5],['A4',.5],['G4',3],['F4',1],['E4',2],['D4',2],['C4',3]]);
+rhythmT('s_tree','소나무야 소나무야',[['D4',1],['G4',1.5],['G4',.5],['G4',1.5],['A4',1],['B4',1.5],['B4',.5],['B4',1.5],['B4',1],['A4',1],['B4',1],['C5',2],['Fs4',1],['A4',1],['G4',2]]);
+
+/* G. 업다운 */
+function updownT(id,name,max,tries){ADD({id,icon:'🔢',name,start(){const ans=1+Math.random()*max|0;let cur='',t=0,msg=`1부터 ${max} 사이 숫자를 생각했단다!`;gStart(id,{move:false});
+  const draw=()=>pan(`<h3>🔢 ${name}</h3><p>${msg}</p><div class="big2">${cur||'?'}</div><p class="sm">시도 ${t}/${tries}</p><div class="pad">${[1,2,3,4,5,6,7,8,9,'←',0,'확인'].map(k=>`<button class="pbtn" data-k="${k}">${k}</button>`).join('')}</div>`);
+  draw();panel.onclick=e=>{const b=e.target.closest('[data-k]');if(!b||!G||G.id!==id)return;const k=b.dataset.k;tone(800,.04,'sine',.05);
+    if(k==='←')cur=cur.slice(0,-1);else if(k==='확인'){const v=+cur;if(!v)return;t++;cur='';if(v===ans)return gEnd(`정답은 ${ans}! ${t}번 만에 맞혔구나!`);msg=v<ans?`${v}보다 <b>업!</b> ⬆️`:`${v}보다 <b>다운!</b> ⬇️`;say(v<ans?'업!':'다운!',santa,1);if(t>=tries)return gEnd(`호호! 정답은 ${ans}이었단다~`,true);}
+    else if(cur.length<String(max).length)cur+=k;draw();};say('내 마음속 숫자를 맞혀 보렴!');}});}
+updownT('u_easy','쉬운 업다운 (1~20)',20,5);updownT('u_hard','어려운 업다운 (1~100)',100,8);updownT('u_mega','초고수 업다운 (1~300)',300,10);
+
+/* H. 반응 속도 */
+function reactT(id,icon,name,o){ADD({id,icon,name,start(){let r=0,times=[],wait=0,on=false;gStart(id,{move:false});
+  const next=()=>{on=false;wait=R(1.5,4);pan(`<h3>${icon} ${name}</h3><div class="big2">기다려…</div><p>${o.hint}</p><p class="sm">${r}/3</p>`);};next();
+  bigBtn(o.btn,()=>{if(!G||G.id!==id)return;if(!on){tone(150,.3,'sawtooth',.08);say('부정 출발! 호호호!',santa,1);wait=R(1.5,3);return;}
+    const ms=Math.round((performance.now()-G.t0));times.push(ms);r++;ding();pan(`<h3>${icon} ${name}</h3><div class="big2">${ms}ms!</div><p class="sm">${r}/3</p>`);on=false;wait=99;
+    setTimeout(()=>{if(!G||G.id!==id)return;if(r>=3){const avg=Math.round(times.reduce((a,b)=>a+b)/3);return gEnd(`평균 ${avg}ms! ${avg<400?'번개처럼 빠르구나!':'제법 빠른걸? 호호호!'}`);}next();},900);});
+  G.upd=dt=>{if(on||wait>50)return;wait-=dt;if(wait<=0){on=true;G.t0=performance.now();pan(`<h3>${icon} ${name}</h3><div class="big2" style="font-size:40px">${o.go}</div><p class="sm">${r}/3</p>`);tone(1200,.15,'square',.08);}};
+  say(o.say);}});}
+reactT('x_quick','⚡','번개 반응 테스트',{hint:'"지금!"이 뜨면 바로 눌러!',go:'⚡ 지금!',btn:'⚡<br>탭',say:'누가 더 빠른지 볼까?'});
+reactT('x_catch','⛄','눈덩이 막기',{hint:'눈덩이가 날아오면 바로 막아!',go:'⚪ 막아!',btn:'🛡<br>막기',say:'내가 눈덩이를 던질 거란다! 막아 보렴!'});
+reactT('x_photo','📸','산타 사진 찍기',{hint:'산타가 웃는 순간 찰칵!',go:'😄 찰칵!',btn:'📸<br>찰칵',say:'내가 웃을 때 사진 찍어 주렴! 호호호!'});
+reactT('x_sneeze','🤧','산타 재채기 피하기',{hint:'에… 에… 에취! 할 때 피해!',go:'🤧 에취!',btn:'🙈<br>피하기',say:'에… 에… 코가 간질간질하구나…'});
+
+/* I. 순서 기억 (사이먼) */
+function simonT(id,icon,name,L,syms){ADD({id,icon,name,start(){const seq=[];let i=0,phase='';gStart(id,{move:false});const C=['#d8303b','#3b6fd8','#2f9e6b','#c99a1a'],F=[523,659,784,1047];
+  const draw=lit=>pan(`<h3>${icon} ${name}</h3><p>${phase==='in'?'똑같이 눌러 봐!':'잘 봐!'} (${seq.length}/${L})</p><div class="cards" style="grid-template-columns:repeat(2,1fr)">${C.map((c,k)=>`<button class="card" data-s="${k}" style="background:${c};aspect-ratio:2;${lit===k?'filter:brightness(1.8);transform:scale(1.06)':''}">${syms[k]}</button>`).join('')}</div>`);
+  const show=()=>{seq.push(Math.random()*4|0);phase='show';let k=0;draw();const iv=setInterval(()=>{if(!G||G.id!==id){clearInterval(iv);return;}if(k>=seq.length){clearInterval(iv);phase='in';i=0;draw();return;}const s=seq[k++];draw(s);tone(F[s],.3,'triangle',.12);setTimeout(()=>{if(G&&G.id===id)draw();},300);},600);};
+  setTimeout(show,800);
+  panel.onclick=e=>{const b=e.target.closest('[data-s]');if(!b||!G||G.id!==id||phase!=='in')return;const s=+b.dataset.s;tone(F[s],.25,'triangle',.12);
+    if(s!==seq[i]){phase='';return gEnd(`${seq.length-1}개까지 기억했구나! 호호호!`,seq.length>1);}i++;if(i>=seq.length){if(seq.length>=L)return gEnd(`${L}개를 다 기억했구나! 기억력 천재!`);phase='';say(pick(['좋아!','오~','다음!']),santa,.8);setTimeout(show,700);}};
+  say('내가 보여 주는 순서를 기억하렴!');}});}
+simonT('o_bell','🔔','종소리 기억하기',5,['🔔','🔔','🔔','🔔']);
+simonT('o_light','💡','트리 전구 순서',6,['🔴','🔵','🟢','🟡']);
+simonT('o_elf','🧝','엘프 암호 외우기',7,['🍬','🧦','🎁','⭐']);
+simonT('o_master','🧠','기억력 마스터',9,['🎅','🦌','⛄','🎄']);
+
+/* J. 몇 개였을까 */
+function countT(id,icon,name,E,max){ADD({id,icon,name,start(){let r=0,ok=0,ans=0;gStart(id,{move:false});
+  const round=()=>{ans=3+Math.random()*(max-2)|0;const pos=Array.from({length:ans},()=>`<span style="position:absolute;left:${R(5,85)}%;top:${R(5,75)}%;font-size:30px">${E}</span>`).join('');
+    pan(`<h3>${icon} ${name} ${r+1}/5</h3><p>잘 세어 봐!</p><div style="position:relative;height:180px;border-radius:14px;background:rgba(255,255,255,.08)">${pos}</div>`);
+    setTimeout(()=>{if(!G||G.id!==id)return;const ch=shuffle([ans,ans+1,ans-1,ans+2].filter(v=>v>0)).slice(0,4);if(!ch.includes(ans))ch[0]=ans;
+      pan(`<h3>${icon} ${name} ${r+1}/5</h3><p>몇 개였을까?</p><div class="pad" style="grid-template-columns:repeat(2,1fr)">${shuffle(ch).map(v=>`<button class="pbtn" data-v="${v}">${v}</button>`).join('')}</div>`);},1300+max*60);};
+  round();panel.onclick=e=>{const b=e.target.closest('[data-v]');if(!b||!G||G.id!==id)return;if(+b.dataset.v===ans){ok++;ding();say('정답!',santa,.8);}else{tone(200,.3,'sawtooth',.06);say(`땡! ${ans}개였단다~`,santa,1.2);}
+    r++;if(r>=5)return gEnd(`5문제 중 ${ok}개! ${ok>=4?'눈이 정말 좋구나!':'잘했단다!'}`);setTimeout(round,600);};say('잠깐 보여 줄 테니 잘 세어 보렴!');}});}
+countT('n_deer','🦌','순록이 몇 마리?','🦌',9);countT('n_gift','🎁','선물이 몇 개?','🎁',12);countT('n_star','⭐','별이 몇 개?','⭐',15);countT('n_snow','⛄','눈사람이 몇 개?','⛄',10);
+
+/* K. 술래잡기 변형 */
+function chaseT(id,icon,name,o){ADD({id,icon,name,where:'out',start(){let n=0,time=o.time;const isDeer=o.who==='deer',who=isDeer?deer:santa;
+  const flee=dt=>{const d=Math.hypot(who.position.x-player.position.x,who.position.z-player.position.z)||1;if(d>16)return false;const dx=who.position.x-player.position.x,dz=who.position.z-player.position.z;
+    let tx=who.position.x+dx/d*6+Math.sin(clock*1.7)*4,tz=who.position.z+dz/d*6+Math.cos(clock*1.3)*4;if(Math.hypot(tx,tz+10)>44){tx=who.position.x-dz/d*6;tz=who.position.z+dx/d*6;}return walkTo(who,tx,tz,o.speed,dt);};
+  gStart(id,{goal:o.goal,deerCtl:isDeer,
+    upd(dt){time-=dt;const d=Math.hypot(who.position.x-player.position.x,who.position.z-player.position.z);
+      if(o.avoid){setScore(`⏱ <b>${fmt(time)}</b> 버티기!`);if(d<1.4)return gEnd('잡았다! 호호호! 내가 술래 하니 재밌지?',true);if(time<=0)return gEnd(`${o.time}초를 버텼구나! 정말 잘 도망 다니는구나!`);return;}
+      setScore(`${isDeer?'🦌':'🎅'} <b>${n}</b>/${o.need} · ⏱ <b>${fmt(time)}</b>`);
+      if(d<1.8){n++;ding();burst(who.position.x,2,who.position.z,25,[0xffd36b,0xffffff]);who.position.copy(yardPt(10,18));say(isDeer?'흐히힝! 잡혔다!':'또 잡혔다! 호호호!',who,1.2);if(n>=o.need)return gEnd(o.win);}
+      if(isDeer){const m=flee(dt);legAnim(deer,m,clock*14,.8);}
+      if(time<=0)return gEnd(`${n}번 잡았구나! 정말 빨랐어~`,n>0);},
+    santa:isDeer?undefined:(dt=>o.avoid?walkTo(santa,player.position.x,player.position.z,o.speed,dt,.8):flee(dt))});
+  who.position.copy(yardPt(8,12));if(riding)dismount();say(o.say,who,2);}});}
+chaseT('h_deer','🦌','방울이 잡기',{who:'deer',need:3,time:45,speed:8.5,goal:'장난꾸러기 방울이를 3번 잡아라!',say:'흐히힝~ 나 잡아 봐!',win:'방울이를 3번 잡았다! 흐히힝, 다음엔 안 잡힐 거야!'});
+chaseT('h_fast','💨','번개 산타 잡기',{who:'santa',need:3,time:50,speed:9.6,goal:'빨라진 산타를 잡아라!',say:'오늘은 진짜 빠르다! 호호호!',win:'번개 산타도 잡히다니! 너 정말 대단하구나!'});
+chaseT('h_avoid','😱','산타한테 안 잡히기',{avoid:1,time:25,speed:7.5,goal:'25초 동안 산타한테 잡히지 마!',say:'이번엔 내가 술래다! 호호호!'});
+chaseT('h_avoid2','🥶','눈사람 산타 피하기',{avoid:1,time:35,speed:8.5,goal:'35초 동안 도망쳐라!',say:'으흐흐… 눈사람 산타가 간다~'});
+
+/* L. 산수 퀴즈 */
+function mathT(id,name,lv){ADD({id,icon:'➕',name,start(){let r=0,ok=0,ans=0;gStart(id,{move:false});
+  const round=()=>{let a,b,op;if(lv===1){a=1+Math.random()*9|0;b=1+Math.random()*9|0;op='+';ans=a+b;}else if(lv===2){a=10+Math.random()*40|0;b=1+Math.random()*30|0;op=Math.random()<.5?'+':'-';if(op==='-'&&b>a)[a,b]=[b,a];ans=op==='+'?a+b:a-b;}else{a=2+Math.random()*8|0;b=2+Math.random()*8|0;op='×';ans=a*b;}
+    const ch=shuffle([ans,ans+1,ans-1,ans+(lv===3?a:2)].filter((v,i,s)=>v>=0&&s.indexOf(v)===i));while(ch.length<4)ch.push(ans+ch.length+3);
+    pan(`<h3>➕ ${name} ${r+1}/5</h3><p>선물 상자 계산!</p><div class="big2">${a} ${op} ${b} = ?</div><div class="pad" style="grid-template-columns:repeat(2,1fr)">${shuffle(ch).map(v=>`<button class="pbtn" data-v="${v}">${v}</button>`).join('')}</div>`);};
+  round();panel.onclick=e=>{const b=e.target.closest('[data-v]');if(!b||!G||G.id!==id)return;if(+b.dataset.v===ans){ok++;ding();say('정답!',santa,.8);}else{tone(200,.3,'sawtooth',.06);say(`땡! ${ans}이란다~`,santa,1.2);}r++;if(r>=5)return gEnd(`5문제 중 ${ok}개 정답! ${ok>=4?'수학 천재구나!':'잘했단다!'}`);round();};
+  say('선물 개수 계산을 도와주렴!');}});}
+mathT('k_add','덧셈 퀴즈',1);mathT('k_sub','더하기 빼기 퀴즈',2);mathT('k_mul','곱셈 퀴즈',3);
+
+/* M. 운 놀이 */
+ADD({id:'l_coin',icon:'🪙',name:'동전 앞뒤 맞히기',start(){let me=0,r=0;gStart('l_coin',{move:false});
+  const draw=(m='')=>pan(`<h3>🪙 동전 앞뒤 맞히기</h3><p>5번 중 몇 번 맞힐까?</p><div class="big2">${me} / ${r}</div><p>${m}</p><div class="pr"><button class="pbtn" data-c="0">앞면</button><button class="pbtn" data-c="1">뒷면</button></div>`);draw();
+  panel.onclick=e=>{const b=e.target.closest('[data-c]');if(!b||!G||G.id!=='l_coin')return;const c=Math.random()<.5?0:1;r++;const ok=+b.dataset.c===c;if(ok){me++;ding();}else tone(250,.2,'sine',.06);say(ok?'맞혔다!':'호호, 아니란다~',santa,1);draw(`결과: ${c?'뒷면':'앞면'}`);if(r>=5)setTimeout(()=>gEnd(`5번 중 ${me}번 맞혔구나! ${me>=3?'운이 좋구나!':'운은 내년에 몰아서 올 거야!'}`),700);};say('동전을 던질 테니 맞혀 보렴!');}});
+ADD({id:'l_odd',icon:'🫘',name:'홀짝 맞히기',start(){let me=0,r=0;gStart('l_odd',{move:false});
+  const draw=(m='')=>pan(`<h3>🫘 홀짝</h3><p>산타 손 안의 콩이 홀수일까 짝수일까?</p><div class="big2">${me} / ${r}</div><p>${m}</p><div class="pr"><button class="pbtn" data-c="1">홀</button><button class="pbtn" data-c="0">짝</button></div>`);draw();
+  panel.onclick=e=>{const b=e.target.closest('[data-c]');if(!b||!G||G.id!=='l_odd')return;const v=1+Math.random()*9|0;r++;const ok=+b.dataset.c===v%2;if(ok){me++;ding();}else tone(250,.2,'sine',.06);say(`${v}개였단다!`,santa,1);draw(`콩 ${v}개 — ${ok?'맞혔다!':'틀렸다!'}`);if(r>=5)setTimeout(()=>gEnd(`5번 중 ${me}번! 호호호, 재밌지?`),700);};say('손에 콩을 쥐었단다~ 홀일까 짝일까?');}});
+ADD({id:'l_dice',icon:'🎲',name:'주사위 대결',start(){let me=0,sa=0,r=0;gStart('l_dice',{move:false});const D='⚀⚁⚂⚃⚄⚅';
+  const draw=(m='')=>pan(`<h3>🎲 주사위 대결</h3><p>더 큰 수가 나오면 이겨! (5판)</p><div class="big2">나 ${me} : ${sa} 산타</div><p style="font-size:22px">${m}</p><div class="pr"><button class="pbtn" data-r="1">🎲 굴리기</button></div>`);draw();
+  panel.onclick=e=>{const b=e.target.closest('[data-r]');if(!b||!G||G.id!=='l_dice')return;const a=1+Math.random()*6|0,c=1+Math.random()*6|0;r++;if(a>c){me++;ding();say('으악! 졌다!',santa,1);}else if(c>a){sa++;tone(250,.2,'sine',.06);say('호호호! 내가 이겼다!',santa,1);}else say('비겼다!',santa,1);
+    draw(`나 ${D[a-1]} vs 산타 ${D[c-1]}`);if(r>=5)setTimeout(()=>gEnd(me>sa?'주사위 신이구나! 호호호!':me<sa?'호호! 오늘은 내 운이 좋구나!':'무승부! 사이좋게 끝났구나!'),900);};say('주사위 대결이다! 호호호!');}});
+ADD({id:'l_fortune',icon:'🔮',name:'새해 운세 뽑기',start(){gStart('l_fortune',{move:false});const F=['올해는 웃을 일이 가득할 거란다!','새 친구가 생길 운이구나!','맛있는 걸 잔뜩 먹을 운이란다!','공부가 술술 잘될 거야!','작은 소원 하나가 이루어질 거란다!','눈싸움에서 무적일 운이구나! 호호호!'];
+  pan(`<h3>🔮 새해 운세 뽑기</h3><p>산타의 수정 구슬을 눌러 봐!</p><div class="pr"><button class="pbtn" data-f="1" style="font-size:44px;min-height:100px">🔮</button></div>`);
+  panel.onclick=e=>{if(!e.target.closest('[data-f]')||!G||G.id!=='l_fortune')return;const f=pick(F);[784,988,1175,1568].forEach((q,i)=>tone(q,.3,'triangle',.08,i*.1));burst(santa.position.x,3,santa.position.z,40,[0xc77dff,0xffd36b,0xffffff]);gEnd('✨ '+f);};say('내가 새해 운세를 봐 주마! 호호호!');}});
+ADD({id:'l_rps2',icon:'✌️',name:'가위바위보 10판',start(){let me=0,sa=0,r=0;gStart('l_rps2',{move:false});const H=['✊','✌️','✋'];
+  const draw=(m='')=>pan(`<h3>✌️ 가위바위보 10판</h3><div class="big2">나 ${me} : ${sa} 산타</div><p>${m} (${r}/10)</p><div class="pr">${H.map((h,i)=>`<button class="pbtn" data-i="${i}">${h}</button>`).join('')}</div>`);draw();
+  panel.onclick=e=>{const b=e.target.closest('[data-i]');if(!b||!G||G.id!=='l_rps2')return;const m=+b.dataset.i,s=Math.random()*3|0;r++;if(m!==s){if((m+1)%3===s){me++;tone(1000,.15,'triangle',.08);}else{sa++;tone(250,.15,'sine',.06);}}
+    draw(`나 ${H[m]} vs 산타 ${H[s]}`);if(r>=10)setTimeout(()=>gEnd(me>sa?`${me}대 ${sa}! 가위바위보 왕이구나!`:me<sa?`${me}대 ${sa}! 호호호, 내가 이겼다!`:'무승부! 우리 실력이 똑같구나!'),700);};say('10판 승부다! 호호호!');}});
+
+PLAY_INIT();
+
+/* ---- 그만하기 ---- */
+function quitGame(){
+  au();
+  if(state==='game'&&G){const id=G.id;G.objs.forEach(([o,p])=>p.remove(o));if(G.clean)G.clean();G=null;state='walk';cleanupUI();player.rotation.x=0;player.position.y=0;pArms[0].rotation.z=0;pArms[1].rotation.z=0;}
+  else if(state==='fight'||state==='fightend'){for(const b of balls)scene.remove(b.m);balls.length=0;state='walk';show('throwBtn',false);show('score',false);show('acts',true);}
+  else if(state==='hide'||state==='hidecount'||state==='hideok'){state='walk';santa.scale.set(1,1,1);$('fade').style.opacity=0;santa.position.copy(player.position).add(new THREE.Vector3(2,0,1));}
+  else if(state==='dance'){state='walk';dance.phase='';show('danceUI',false);show('score',false);show('joy',true);show('acts',true);}
+  else return;
+  if(sit){sit=false;$('bSit').classList.remove('on');}
+  show('panel',false);show('quitBtn',false);mText('미션 목록에서 다른 놀이도 골라 봐!');say(pick(['그래, 다른 거 하자! 호호호!','좋아, 그만하자꾸나!','다음 놀이는 뭘로 할까?']),santa,2);
+}
+$('quitBtn').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();quitGame();});
+
 /* ---- 루프 ---- */
 const look=new THREE.Vector3(),camT=new THREE.Vector3();
 let last=performance.now();
@@ -881,7 +1101,7 @@ function frame(now){
   if(state==='walk'&&invited&&!sMove&&bubT>0)S.arms[1].rotation.z=.2+Math.abs(Math.sin(clock*6))*.6;
 
   /* 방울이 */
-  if(where==='out'&&!riding){
+  if(where==='out'&&!riding&&!(G&&G.deerCtl)){
     const D=deer.userData;let dMove=false;
     if(carrotN>=0&&carrotN<6){
       const ang=player.rotation.y-2.4,tx=player.position.x+Math.sin(ang)*3,tz=player.position.z+Math.cos(ang)*3;
@@ -928,6 +1148,7 @@ function frame(now){
     if(Math.random()<dt*6)burst(R(-.8,.8),R(.6,1.4),-RD/2+1.5,1,[0xffb347,0xff8a2b],1.2);
   }
   cur=(state==='walk'||state==='hide')&&!talking?actions():null;
+  show('quitBtn',['game','fight','fightend','hide','hidecount','hideok','dance'].includes(state)&&!talking);
   show('talkBtn',!!cur);if(cur)$('talkBtn').textContent=cur[0]+' (E)';
 
   for(let i=0;i<PN;i++){if(pl[i]<=0)continue;pl[i]-=dt;if(pl[i]<=0){pp[i*3+1]=-999;continue;}pv[i*3+1]-=5*dt;pp[i*3]+=pv[i*3]*dt;pp[i*3+1]+=pv[i*3+1]*dt;pp[i*3+2]+=pv[i*3+2]*dt;}
