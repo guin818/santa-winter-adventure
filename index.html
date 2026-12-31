@@ -69,12 +69,32 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 #danceUI button:active{transform:scale(.93)}
 #bigTxt{position:fixed;left:0;right:0;top:38%;text-align:center;font-size:clamp(40px,14vw,80px);font-weight:900;color:#fff;text-shadow:0 0 24px rgba(140,180,255,.9),0 4px 0 #24406b;pointer-events:none;opacity:0;transition:opacity .2s}
 #splat{position:fixed;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 45%,rgba(255,255,255,.95) 0 18%,rgba(255,255,255,.6) 30%,transparent 60%);opacity:0;transition:opacity .6s}
+#mission.fold #gList{display:none}
+#gList{margin-top:8px;max-height:46vh;overflow-y:auto;display:flex;flex-direction:column;gap:4px;width:min(250px,70vw);overscroll-behavior:contain}
+#gList button{display:flex;align-items:center;gap:8px;text-align:left;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.07);border:1px solid rgba(160,190,255,.2);font-size:14px;font-weight:700}
+#gList button:active{background:rgba(255,211,107,.25)}
+#gList span{width:22px;text-align:center}#gList em{margin-left:auto;font-style:normal}
+#panel{position:fixed;left:50%;top:50%;transform:translate(-50%,-55%);width:min(92vw,420px);background:var(--glass);border:1px solid var(--line);border-radius:20px;padding:16px;text-align:center;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+#panel h3{margin:0 0 4px;font-size:19px;color:var(--gold)}#panel p{margin:4px 0;font-size:14px;color:var(--ice)}#panel .sm{font-size:13px;opacity:.85}
+.big2{font-size:26px;font-weight:900;margin:10px 0;line-height:1.35}
+.pr{display:flex;gap:10px;justify-content:center;margin-top:10px}.pr .pbtn{flex:1}
+.pbtn{min-height:62px;border-radius:14px;background:#2c3f69;border:2px solid #4f6aa3;font-size:22px;font-weight:900}
+.pbtn:active{transform:scale(.94)}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}.pad .pbtn{min-height:50px;font-size:18px}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}
+.card{aspect-ratio:1;border-radius:12px;background:#24406b;border:2px solid #4f6aa3;font-size:28px}.card.on{background:#f4f0e6}
+.tbar{position:relative;height:30px;border-radius:999px;background:rgba(255,255,255,.12);margin:14px 4px;overflow:hidden}
+.tbar i{position:absolute;top:0;bottom:0;background:#2fd07a;border-radius:999px}
+.tbar b{position:absolute;top:-2px;bottom:-2px;width:6px;margin-left:-3px;background:#fff;border-radius:3px;box-shadow:0 0 10px #fff}
+.lane{position:relative;height:56px;border-radius:14px;background:rgba(255,255,255,.08);margin:12px 0;overflow:hidden}
+.lane u{position:absolute;left:38px;top:0;bottom:0;width:4px;background:var(--gold);box-shadow:0 0 12px var(--gold)}
+.lane i{position:absolute;top:10px;font-style:normal;font-size:30px;margin-left:-10px;color:#fff;transition:opacity .2s}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="title"><b>SANTA'S WINTER ADVENTURE</b><i>THE NIGHT OF PRESENTS</i></div>
-<div id="mission" class="hide fold"><small>✦ CHRISTMAS MISSION</small><b>산타랑 놀기</b><span id="mCount">❄ 눈싸움 · 🙈 숨바꼭질 · 💃 댄스</span><em id="mText">산타를 만나자.</em></div>
+<div id="mission" class="hide fold"><small>✦ CHRISTMAS MISSION</small><b>산타랑 놀기</b><span id="mCount">❄ 눈싸움 · 🙈 숨바꼭질 · 💃 댄스</span><em id="mText">산타를 만나자.</em><div id="gList"></div></div>
 <div id="joy"><div id="knob"></div></div>
 <div id="acts"><button class="btn" id="bSit">앉기</button><button class="btn" id="bRun">달리기</button></div>
 <button id="talkBtn" class="hide">산타와 대화하기 (E)</button>
@@ -86,7 +106,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 <div id="score" class="hide"></div>
 <button id="throwBtn" class="hide">❄️<br>던지기</button>
 <div id="danceUI" class="hide"><button data-m="L" style="background:#d8303b">🙋<br>왼팔</button><button data-m="R" style="background:#3b6fd8">🙋‍♂️<br>오른팔</button><button data-m="J" style="background:#2f9e6b">⬆️<br>점프</button><button data-m="S" style="background:#c99a1a">🌀<br>빙글</button></div>
-<div id="bigTxt"></div><div id="splat"></div>
+<div id="panel" class="hide"></div><div id="bigTxt"></div><div id="splat"></div>
 <div id="load">LOADING WORLD</div>
 
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
@@ -137,7 +157,7 @@ for(let i=0;i<SN;i++){snowP[i*3]=R(-50,50);snowP[i*3+1]=R(0,40);snowP[i*3+2]=R(-
 const snowG=new THREE.BufferGeometry();snowG.setAttribute('position',new THREE.BufferAttribute(snowP,3));
 const snow=new THREE.Points(snowG,new THREE.PointsMaterial({size:.28,map:DOT,transparent:true,depthWrite:false,color:0xffffff}));scene.add(snow);
 /* 반짝이 */
-const PN=300,pp=new Float32Array(PN*3),pc=new Float32Array(PN*3),pv=new Float32Array(PN*3),pl=new Float32Array(PN);let pi=0;
+const PN=900,pp=new Float32Array(PN*3),pc=new Float32Array(PN*3),pv=new Float32Array(PN*3),pl=new Float32Array(PN);let pi=0;
 for(let i=0;i<PN;i++)pp[i*3+1]=-999;
 const pg=new THREE.BufferGeometry();pg.setAttribute('position',new THREE.BufferAttribute(pp,3));pg.setAttribute('color',new THREE.BufferAttribute(pc,3));
 scene.add(new THREE.Points(pg,new THREE.PointsMaterial({size:.3,map:DOT,vertexColors:true,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending})));
@@ -309,8 +329,7 @@ for(let i=0;i<6;i++){const g=new THREE.Group();const c=cone(.18,.9,8,0xff8a2b);c
 
 /* ---- 상태 ---- */
 let where='out',state='walk',yaw=0,pitch=.35,run=false,sit=false,walkT=0,clock=0,invited=false,riding=false;
-const PLAY={fight:false,hide:false,dance:false,deer:false};
-const PNAME={fight:'❄ 눈싸움',hide:'🙈 숨바꼭질',dance:'💃 댄스',deer:'🦌 방울이'};
+const PLAY={};
 let ornN=0,cookieN=0,giftN=0,fireT=0,carrotN=-1,deerHappy=0;
 
 /* 소리 */
@@ -330,15 +349,14 @@ function bubPos(){if(bubT<=0||!bubWho.visible){bub.style.opacity=0;return;}tmpV.
 
 let toastT=0;function toast(t){const e=$('toast');e.textContent=t;e.style.opacity=1;toastT=1.4;}
 let bigT=0;function big(t,d=1){const e=$('bigTxt');e.textContent=t;e.style.opacity=1;bigT=d;}
-function ui(){$('mCount').textContent=Object.keys(PLAY).map(k=>(PLAY[k]?'✅':'')+PNAME[k]).join(' · ');return Object.values(PLAY).filter(Boolean).length;}
+function ui(){const n=Object.values(PLAY).filter(Boolean).length;$('mCount').textContent=`놀이 완료 : ${n} / ${GAMES.length}`;gameList();return n;}
 function mText(t){$('mText').textContent=t;}
 function dialog(who,txt,btns){show('dlg',true);show('talkBtn',false);$('dWho').textContent=who;$('dTxt').textContent=txt;const row=$('dRow');row.innerHTML='';for(const [l,f,y] of btns){const b=document.createElement('button');b.textContent=l;if(y)b.className='y';b.onclick=()=>{au();f();};row.appendChild(b);}}
 function closeDlg(){show('dlg',false);}
 $('dlgX').onclick=closeDlg;
 function fade(f){const e=$('fade');e.style.opacity=1;setTimeout(()=>{f();e.style.opacity=0;},550);}
-function played(k){if(PLAY[k])return;PLAY[k]=true;const n=ui();[784,988,1175].forEach((q,i)=>tone(q,.3,'triangle',.09,i*.1));
-  if(n>=4)setTimeout(()=>dialog('산타','허허허! 오늘 너랑 노느라 시간 가는 줄 몰랐구나. 방울이도 너를 정말 좋아해! 우리 내년 크리스마스에도 또 놀자꾸나!',[['꼭 또 올게요!',()=>{closeDlg();ending('win');},true]]),1200);
-  else mText(`${4-n}가지 더 놀 수 있어요! 산타에게 말 걸기`);}
+function played(k){if(PLAY[k])return;PLAY[k]=true;const n=ui();[784,988,1175].forEach((q,i)=>tone(q,.3,'triangle',.09,i*.1));toast(`놀이 완료! (${n}/${GAMES.length})`);
+  mText(n>=GAMES.length?'전부 다 놀았어요! 🌙 그만 놀기를 눌러 봐':'미션 목록에서 다른 놀이도 골라 봐!');}
 
 function setWhere(w){
   where=w;const inn=w==='in';
@@ -451,10 +469,10 @@ function dismount(){riding=false;player.position.x+=1.5;player.position.y=0;show
 
 /* ---- 행동 버튼 ---- */
 function menu(){
-  const free=Object.keys(PLAY).filter(k=>!PLAY[k]);
-  dialog('산타',['뭐 하고 놀까? 호호호!','심심하구나~ 같이 놀자!','오늘은 뭐든 다 해 주마!'][Math.random()*3|0],[
-    ['❄ 눈싸움',()=>{closeDlg();startFight();}],['🙈 숨바꼭질',()=>{closeDlg();startHide();}],
-    ['💃 댄스 배틀',()=>{closeDlg();startDance();}],['🦌 방울이랑 놀기',()=>{closeDlg();startDeer();}]]);
+  const free=GAMES.filter(g=>!PLAY[g.id]&&g.id!=='race').sort(()=>Math.random()-.5).slice(0,3);
+  const list=free.length?free:GAMES.slice().sort(()=>Math.random()-.5).slice(0,3);
+  dialog('산타',['뭐 하고 놀까? 호호호! 미션 목록에 놀이가 잔뜩 있단다!','심심하구나~ 이거 하자!','오늘은 뭐든 다 해 주마!'][Math.random()*3|0],
+    list.map(g=>[g.icon+' '+g.name,()=>{closeDlg();startGame(g.id);}]).concat([['📜 전체 목록',()=>{closeDlg();$('mission').classList.remove('fold');}]]));
 }
 function actions(){
   const p=player.position,d=(x,z)=>Math.hypot(p.x-x,p.z-z);
@@ -491,7 +509,7 @@ $('talkBtn').onclick=()=>{au();if(cur)cur[1]();};
 
 function ending(kind){
   state='end';show('acts',false);show('joy',false);show('talkBtn',false);show('mission',false);bub.style.opacity=0;bubT=0;
-  const T={win:['HAPPY ENDING','눈싸움도 하고, 숨바꼭질도 하고, 춤도 추고, 방울이 등에도 탔어요. 산타와 함께한 최고의 크리스마스 밤이었어요.'],
+  const T={win:['HAPPY ENDING',`산타랑 놀이 ${Object.values(PLAY).filter(Boolean).length}가지를 함께했어요. 산타와 방울이와 보낸 최고의 크리스마스 밤이었어요.`],
     bad:['BAD ENDING','“그래… 알겠다.” 산타는 조용히 집으로 들어갔어요. 그날 밤, 산타의 집은 무척 조용했어요.']}[kind];
   $('eT').textContent=T[0];$('eP').textContent=T[1];$('eT').style.color=kind==='win'?'#ffd36b':'#ff8a8a';
   show('end',true);
@@ -530,6 +548,278 @@ function applyAnim(rigKey,model,arms,base,baseRot,dt){
   return y;
 }
 
+/* ================= 미니게임 모음 ================= */
+let G=null,pMoving=false;
+const panel=$('panel');
+function bigBtn(label,fn){const b=$('throwBtn');b.innerHTML=label;b.onpointerdown=e=>{e.preventDefault();e.stopPropagation();au();fn();};show('throwBtn',true);}
+function setScore(h){show('score',true);$('score').innerHTML=h;}
+function pan(html){panel.innerHTML=html;show('panel',true);}
+function cleanupUI(){show('panel',false);show('throwBtn',false);show('score',false);show('joy',true);show('acts',true);$('throwBtn').onpointerdown=null;}
+function gStart(id,obj){G=Object.assign({id,t:0,move:true,objs:[]},obj);state='game';mText(G.goal||'');}
+function gAdd(o,parent){(parent||scene).add(o);G.objs.push([o,parent||scene]);return o;}
+function gEnd(text,ok=true){
+  if(!G)return;const id=G.id;G.objs.forEach(([o,p])=>p.remove(o));if(G.clean)G.clean();G=null;state='walk';cleanupUI();
+  player.rotation.x=0;santa.scale.set(1,1,1);
+  if(ok)played(id);
+  hoho();dialog('산타',text,[['한 번 더!',()=>{closeDlg();startGame(id);}],['재밌었어요!',()=>{closeDlg();},true]]);
+}
+const fmt=t=>Math.max(0,Math.ceil(t));
+function yardPt(r1=4,r2=16){const a=R(0,Math.PI*2),r=R(r1,r2);return new THREE.Vector3(Math.cos(a)*r,0,Math.sin(a)*r-4);}
+function mound(s=1){const m=ball(.9,0xf4f8ff);m.scale.set(1.3*s,.55*s,1.3*s);return m;}
+function giftBox(c){const g=new THREE.Group();g.add(box(.8,.7,.8,c));g.add(box(.84,.74,.18,0xffd36b));g.add(box(.18,.74,.84,0xffd36b));return g;}
+function starMesh(){const g=new THREE.Group();const s=new THREE.Sprite(new THREE.SpriteMaterial({map:DOT,color:0xffe9a0,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));s.scale.set(3,3,1);g.add(s);g.add(ball(.3,basic(0xfff3c0)));return g;}
+function countdown(f){let n=3;big('3',.9);tone(600,.15,'square',.06);const iv=setInterval(()=>{n--;if(n>0){big(String(n),.9);tone(600,.15,'square',.06);}else{clearInterval(iv);big('출발!',.8);tone(1200,.3,'square',.08);f();}},900);}
+
+/* 타이밍 바 (쿠키·마시멜로·굴뚝) */
+function timing(o){
+  const T={pos:0,dir:1,round:0,good:0,zone:o.zone||.18,speed:o.speed||1.1,zs:0};
+  const newZone=()=>{T.zs=R(.1,.9-T.zone);};newZone();
+  const draw=()=>pan(`<h3>${o.title}</h3><p>${o.hint}</p><div class="tbar"><i style="left:${T.zs*100}%;width:${T.zone*100}%"></i><b id="needle"></b></div><p class="sm">${T.round} / ${o.rounds} · 성공 ${T.good}</p>`);
+  draw();
+  bigBtn(o.btn,()=>{if(T.lock)return;const ok=T.pos>=T.zs&&T.pos<=T.zs+T.zone;T.round++;if(ok)T.good++;o.result(ok,T);T.lock=true;
+    setTimeout(()=>{T.lock=false;if(T.round>=o.rounds){o.done(T.good);return;}newZone();T.speed*=1.08;draw();},900);draw();});
+  G.upd=dt=>{if(T.lock)return;T.pos+=T.dir*T.speed*dt;if(T.pos>1){T.pos=1;T.dir=-1;}if(T.pos<0){T.pos=0;T.dir=1;}const n=$('needle');if(n)n.style.left=(T.pos*100)+'%';};
+}
+
+const GAMES=[
+ {id:'fight',icon:'❄',name:'눈싸움',where:'out',start:()=>startFight()},
+ {id:'hide',icon:'🙈',name:'숨바꼭질',where:'in',start:()=>startHide()},
+ {id:'dance',icon:'💃',name:'댄스 배틀',where:'in',start:()=>startDance()},
+ {id:'deer',icon:'🦌',name:'방울이 당근 주기',where:'out',start:()=>startDeer()},
+
+ {id:'tag',icon:'🏃',name:'산타 술래잡기',where:'out',start(){
+   gStart('tag',{goal:'도망가는 산타를 3번 잡아라! (달리기 켜기)',time:45,n:0,
+     upd(dt){this.time-=dt;setScore(`잡은 횟수 <b>${this.n}</b>/3 · ⏱ <b>${fmt(this.time)}</b>`);
+       if(this.time<=0)return gEnd(this.n>0?`${this.n}번이나 잡았구나! 나 진짜 빨랐는데! 호호호!`:'호호호! 나 아직 쌩쌩하지? 다음엔 잡아 보렴!',true);},
+     santa(dt){const dx=santa.position.x-player.position.x,dz=santa.position.z-player.position.z,d=Math.hypot(dx,dz)||1;
+       if(d<1.7){this.n++;ding();burst(santa.position.x,2,santa.position.z,30,[0xffd36b,0xffffff]);say(['으악! 잡혔다!','아이쿠! 빠르구나!','허허, 또 잡혔네!'][this.n-1]||'잡혔다!');
+         const p=yardPt(10,18);santa.position.copy(p);if(this.n>=3){gEnd('세 번이나 잡히다니! 넌 바람처럼 빠르구나. 호호호!');}return false;}
+       let tx=santa.position.x+dx/d*6+Math.sin(clock*1.3)*3,tz=santa.position.z+dz/d*6+Math.cos(clock*1.1)*3;
+       if(Math.hypot(tx,tz+10)>44){tx=santa.position.x-dz/d*6;tz=santa.position.z+dx/d*6;}
+       if(d<7&&Math.random()<dt*.5)say(['못 잡지롱~','호호호! 여기다!','이쪽이야~!'][Math.random()*3|0],santa,1.2);
+       return d<14?walkTo(santa,tx,tz,8.2,dt):false;}});
+   santa.position.set(0,0,-10);player.position.set(0,0,6);say('호호호! 나 잡아 봐라~!');}},
+
+ {id:'mugung',icon:'🌺',name:'무궁화 꽃이 피었습니다',where:'out',start(){
+   gStart('mugung',{goal:'산타가 볼 때 움직이면 처음부터!',time:60,phase:'back',pt:3,grace:0,
+     upd(dt){this.time-=dt;this.pt-=dt;setScore(`⏱ <b>${fmt(this.time)}</b> · 산타까지 <b>${fmt(player.position.distanceTo(santa.position)-2)}</b>m`);
+       if(this.phase==='back'&&this.pt<=0){this.phase='look';this.pt=R(1.6,2.6);this.grace=.3;say('…!',santa,1);tone(300,.2,'square',.08);}
+       else if(this.phase==='look'){this.grace-=dt;if(this.grace<=0&&pMoving){say('움직였다! 처음부터~ 호호호!',santa,2);hoho();player.position.set(0,0,14);this.grace=1;}
+         if(this.pt<=0){this.phase='back';this.pt=R(1.8,3.5);say('무궁화~ 꽃이~ 피었습니다~!',santa,this.pt);}}
+       if(player.position.distanceTo(santa.position)<2.6)return gEnd('앗, 등을 쳤구나! 너 정말 살금살금 잘 오는구나. 호호호!');
+       if(this.time<=0)return gEnd('시간 끝! 다음엔 더 살금살금 와 보렴~',true);},
+     santa(dt){turn(santa,this.phase==='look'?Math.atan2(player.position.x-santa.position.x,player.position.z-santa.position.z):Math.PI,dt*10);return false;}});
+   santa.position.set(0,0,-20);player.position.set(0,0,14);yaw=0;say('무궁화~ 꽃이~ 피었습니다~!',santa,3);}},
+
+ {id:'snowman',icon:'⛄',name:'눈사람 만들기',where:'out',start(){
+   const spot=new THREE.Vector3(7,0,-12),sizes=[1.3,.95,.65];
+   gStart('snowman',{goal:'걸어다니며 눈덩이를 굴려라!',stage:0,r:.25,ball:null,built:[],
+     upd(dt){const g=this;if(!g.ball){g.ball=gAdd(ball(1,0xffffff),village);g.r=.25;}
+       const f=new THREE.Vector3(Math.sin(player.rotation.y),0,Math.cos(player.rotation.y));
+       g.ball.position.set(player.position.x+f.x*(1+g.r),g.r,player.position.z+f.z*(1+g.r));g.ball.scale.setScalar(g.r);
+       if(pMoving){g.r=Math.min(sizes[g.stage],g.r+dt*.12*(run?1.6:1));g.ball.rotation.x+=dt*3;}
+       setScore(`${['아래','몸통','머리'][g.stage]} 만드는 중 <b>${Math.round(g.r/sizes[g.stage]*100)}%</b>`);
+       if(g.r>=sizes[g.stage]){const y=g.built.reduce((a,s)=>a+s*1.7,0)+sizes[g.stage]*.85;const b=gAdd(ball(1,0xffffff),village);b.scale.setScalar(sizes[g.stage]);b.position.set(spot.x,y,spot.z);g.built.push(sizes[g.stage]);
+         burst(spot.x,y,spot.z,20,[0xffffff]);ding();g.stage++;village.remove(g.ball);g.ball=null;
+         if(g.stage>=3){const top=y;for(const x of[-.2,.2]){const e=ball(.07,0x222222);e.position.set(spot.x+x,top+.15,spot.z+.6);village.add(e);}
+           const n=cone(.1,.5,8,0xff8a2b);n.rotation.x=Math.PI/2;n.position.set(spot.x,top,spot.z+.8);village.add(n);
+           const h=cyl(.5,.5,.6,0x222222);h.position.set(spot.x,top+.9,spot.z);village.add(h);const hb=cyl(.75,.75,.08,0x222222);hb.position.set(spot.x,top+.6,spot.z);village.add(hb);
+           G.objs=G.objs.filter(([o])=>o!==g.ball);G.objs.length=0;
+           return gEnd('우와! 멋진 눈사람이 생겼구나! 내 모자도 씌워 줬단다. 호호호!');}
+         say(['좋아! 이제 몸통이다!','이제 머리만 남았다!'][g.stage-1]);}},
+     clean(){}});
+   say('눈사람 만들자! 걸어다니면 눈덩이가 커진단다!');}},
+
+ {id:'star',icon:'🌠',name:'별똥별 잡기',where:'out',start(){
+   gStart('star',{goal:'떨어지는 별 밑으로 가서 받아라!',time:40,n:0,stars:[],sp:0,
+     upd(dt){const g=this;g.time-=dt;g.sp-=dt;setScore(`🌠 <b>${g.n}</b>/8 · ⏱ <b>${fmt(g.time)}</b>`);
+       if(g.sp<=0){g.sp=R(1.2,2);const p=player.position.clone().add(new THREE.Vector3(R(-9,9),0,R(-9,9)));const s=gAdd(starMesh());s.position.set(p.x,28,p.z);const ring=gAdd(new THREE.Mesh(new THREE.RingGeometry(1.2,1.6,24),new THREE.MeshBasicMaterial({color:0xffe066,transparent:true,opacity:.6,side:THREE.DoubleSide})));ring.rotation.x=-Math.PI/2;ring.position.set(p.x,.05,p.z);g.stars.push({s,ring});}
+       for(let i=g.stars.length-1;i>=0;i--){const o=g.stars[i];o.s.position.y-=dt*7;o.ring.material.opacity=.3+Math.sin(clock*10)*.3;
+         if(o.s.position.y<3.2&&Math.hypot(o.s.position.x-player.position.x,o.s.position.z-player.position.z)<2){g.n++;ding();burst(o.s.position.x,3,o.s.position.z,30,[0xffe066,0xffffff]);scene.remove(o.s);scene.remove(o.ring);g.stars.splice(i,1);if(g.n===4)say('잘한다! 별을 품에 안았구나!');}
+         else if(o.s.position.y<0){burst(o.s.position.x,.3,o.s.position.z,12,[0xffe066]);scene.remove(o.s);scene.remove(o.ring);g.stars.splice(i,1);}}
+       if(g.n>=8)return gEnd('별 8개를 다 받았구나! 소원 8개 빌어도 되겠다. 호호호!');
+       if(g.time<=0)return gEnd(`별을 ${g.n}개 받았구나! 소원은 빌었니?`,g.n>0);}});
+   say('별똥별이 떨어진다! 떨어지는 곳으로 달려가렴!');}},
+
+ {id:'treasure',icon:'🗺',name:'보물찾기',where:'out',start(){
+   const items=[];for(let i=0;i<4;i++){const g=giftBox([0xd62839,0x4a7bd8,0x2f9e6b,0xc99a1a][i]);g.position.copy(yardPt(6,20));g.visible=false;items.push(g);}
+   gStart('treasure',{goal:'산타 힌트를 듣고 숨겨진 선물 4개를 찾아라!',time:90,n:0,ht:1,
+     upd(dt){const g=this;g.time-=dt;g.ht-=dt;setScore(`🎁 <b>${g.n}</b>/4 · ⏱ <b>${fmt(g.time)}</b>`);
+       let best=1e9,bi=null;for(const it of items)if(!it.visible){const d=Math.hypot(it.position.x-player.position.x,it.position.z-player.position.z);if(d<best){best=d;bi=it;}}
+       if(bi&&best<2){bi.visible=true;g.n++;ding();burst(bi.position.x,1,bi.position.z,30,[0xffd36b,0xff5d73,0xffffff]);say('찾았다! 호호호!',santa,1.5);g.ht=2;}
+       else if(bi&&g.ht<=0){g.ht=2;say(best<5?'앗 뜨거워! 바로 근처야!!':best<10?'따뜻해~ 가까워졌어!':best<16?'음… 미지근하구나':'차가워~ 완전 반대쪽이야!',santa,1.8);}
+       if(g.n>=4)return gEnd('보물을 다 찾았구나! 넌 최고의 탐험가란다. 호호호!');
+       if(g.time<=0)return gEnd(`${g.n}개 찾았구나! 남은 건 내년에 찾자꾸나~`,g.n>0);}});
+   items.forEach(i=>gAdd(i,village));say('마당에 선물 4개를 숨겨 놨단다! 내가 뜨거운지 차가운지 알려 주마!');}},
+
+ {id:'race',icon:'🏁',name:'방울이 타고 경주',where:'out',start(){
+   if(!PLAY.deer){toast('먼저 방울이에게 당근을 줘야 해요!');say('방울이랑 먼저 친해져야 한단다!');return;}
+   const pts=[[14,-4],[8,12],[-12,10],[-14,-10],[0,-18]];const flags=pts.map(([x,z],i)=>{const g=new THREE.Group();const p=box(.15,4,.15,0xffffff);p.position.y=2;g.add(p);const f=box(1.2,.7,.05,i===pts.length-1?0xffd36b:0xd62839);f.position.set(.65,3.6,0);g.add(f);g.position.set(x,0,z);return g;});
+   gStart('race',{goal:'깃발 5개를 순서대로 지나가라!',cp:0,scp:0,go:false,move:false,
+     upd(dt){const g=this;setScore(`나 <b>${g.cp}</b>/5 · 산타 <b>${g.scp}</b>/5`);if(!g.go)return;
+       flags.forEach((f,i)=>f.children[1].material=lam(i===g.cp?0x2fd07a:i===pts.length-1?0xffd36b:0xd62839));
+       if(g.cp<5&&Math.hypot(player.position.x-pts[g.cp][0],player.position.z-pts[g.cp][1])<3.5){g.cp++;tone(900+g.cp*100,.2,'triangle',.1);jingle();if(g.cp>=5)return gEnd(g.scp<5?'방울이랑 1등이구나! 내 다리가 따라가질 못하네. 호호호!':'아슬아슬했는데! 대단하구나!');}},
+     santa(dt){if(!this.go||this.scp>=5)return false;const [x,z]=pts[this.scp];if(Math.hypot(santa.position.x-x,santa.position.z-z)<2){this.scp++;if(this.scp>=5){gEnd('호호호! 내가 먼저 들어왔구나! 산타 다리 아직 쌩쌩하지?',true);return false;}}
+       if(Math.random()<dt*.15)say(['헉헉… 기다려라!','호호호! 따라잡는다!'][Math.random()*2|0],santa,1.2);return walkTo(santa,x,z,10.5,dt);}});
+   flags.forEach(f=>gAdd(f,village));
+   if(!riding){player.position.copy(deer.position);mount();}player.position.set(0,0,4);santa.position.set(2,0,4);yaw=0;
+   say('방울이랑 나랑 경주다! 노란 깃발이 결승점!');countdown(()=>{if(G&&G.id==='race'){G.go=true;G.move=true;}});}},
+
+ {id:'flake',icon:'❄️',name:'눈송이 받기',where:'out',start(){
+   gStart('flake',{goal:'반짝이는 큰 눈송이를 몸으로 받아라!',time:30,n:0,fl:[],sp:0,
+     upd(dt){const g=this;g.time-=dt;g.sp-=dt;setScore(`❄️ <b>${g.n}</b>/12 · ⏱ <b>${fmt(g.time)}</b>`);
+       if(g.sp<=0){g.sp=.7;const s=new THREE.Sprite(new THREE.SpriteMaterial({map:DOT,color:0xbfe0ff,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));s.scale.set(1.6,1.6,1);s.position.set(player.position.x+R(-10,10),R(8,12),player.position.z+R(-10,10));gAdd(s);g.fl.push(s);}
+       for(let i=g.fl.length-1;i>=0;i--){const s=g.fl[i];s.position.y-=dt*1.6;s.position.x+=Math.sin(clock*2+i)*dt;
+         if(s.position.y<4&&Math.hypot(s.position.x-player.position.x,s.position.z-player.position.z)<1.8){g.n++;tone(1500+g.n*40,.12,'sine',.08);burst(s.position.x,s.position.y,s.position.z,8,[0xbfe0ff,0xffffff]);scene.remove(s);g.fl.splice(i,1);}
+         else if(s.position.y<.2){scene.remove(s);g.fl.splice(i,1);}}
+       if(g.n>=12)return gEnd('눈송이 12개를 다 받았구나! 너 눈의 요정 아니니? 호호호!');
+       if(g.time<=0)return gEnd(`눈송이를 ${g.n}개 받았구나! 예쁘지?`,g.n>0);}});
+   say('큰 눈송이가 내려온다! 몸으로 받아 보렴!');}},
+
+ {id:'chimney',icon:'🏠',name:'굴뚝에 선물 넣기',where:'out',start(){
+   gStart('chimney',{move:false});player.position.set(-3.6,0,-21);player.rotation.y=Math.PI;yaw=.4;pitch=.6;santa.position.set(-1,0,-20);
+   const fly=ok=>{const gb=gAdd(giftBox(0xd62839));gb.position.set(player.position.x,2.5,player.position.z);const target=smokeWorld.clone();if(!ok){target.x+=R(-3,3);target.y-=2;}
+     const st=gb.position.clone();let t=0;const up=G.upd;G.anim=dt=>{t+=dt*1.4;if(t>1){t=1;G.anim=null;burst(target.x,target.y,target.z,ok?30:10,ok?[0xffd36b,0xff5d73,0xffffff]:[0xffffff]);scene.remove(gb);}gb.position.lerpVectors(st,target,t);gb.position.y+=Math.sin(t*Math.PI)*5;gb.rotation.x+=dt*8;};};
+   timing({title:'🏠 굴뚝에 선물 넣기',hint:'바늘이 초록 칸에 있을 때 던져!',btn:'🎁<br>던지기',rounds:5,zone:.2,speed:1.2,
+     result:(ok)=>{fly(ok);if(ok){ding();say(['들어갔다!','명중이야!','쏙~ 호호호!'][Math.random()*3|0],santa,1.3);}else{tone(200,.3,'sawtooth',.06);say('앗, 지붕에 맞았다!',santa,1.3);}},
+     done:g=>gEnd(g>=3?`${g}개나 굴뚝에 쏙! 내 후계자로 삼아야겠는걸? 호호호!`:`${g}개 들어갔구나! 굴뚝은 원래 어렵단다~`,true)});
+   const tu=G.upd;G.upd=dt=>{tu(dt);if(G&&G.anim)G.anim(dt);};
+   say('굴뚝에 선물을 던져 넣어 보렴! 나도 매년 이거 한단다!');}},
+
+ {id:'shovel',icon:'🧹',name:'눈 치우기',where:'out',start(){
+   const piles=[];for(let i=0;i<12;i++){const m=mound(R(.8,1.2));m.position.copy(yardPt(3,18));m.position.y=.2;piles.push(m);}
+   gStart('shovel',{goal:'쌓인 눈더미 12개를 지나가며 치워라!',time:40,n:0,
+     upd(dt){const g=this;g.time-=dt;setScore(`🧹 <b>${g.n}</b>/12 · ⏱ <b>${fmt(g.time)}</b>`);
+       for(const p of piles)if(p.visible&&Math.hypot(p.position.x-player.position.x,p.position.z-player.position.z)<1.8){p.visible=false;g.n++;burst(p.position.x,.6,p.position.z,20,[0xffffff,0xdfe9ff]);tone(250,.12,'triangle',.08);if(g.n===6)say('절반 끝! 내 허리가 다 시원하구나~');}
+       if(g.n>=12)return gEnd('마당이 반짝반짝해졌구나! 고맙다. 허리 아픈 산타 대신 일해 줬구나. 호호호!');
+       if(g.time<=0)return gEnd(`${g.n}개나 치웠구나! 나머진 내가 하마~`,g.n>0);}});
+   piles.forEach(p=>gAdd(p,village));say('어젯밤 눈이 너무 많이 왔어. 같이 치우자꾸나!');}},
+
+ {id:'firework',icon:'🎆',name:'불꽃놀이',where:'out',start(){
+   gStart('firework',{goal:'버튼을 눌러 불꽃을 쏘아 올려라!',n:0,rk:[],move:false,
+     upd(dt){const g=this;setScore(`🎆 <b>${g.n}</b>/10`);
+       for(let i=g.rk.length-1;i>=0;i--){const r=g.rk[i];r.m.position.y+=dt*22;if(Math.random()<.5)burst(r.m.position.x,r.m.position.y,r.m.position.z,1,[0xffd36b],.5);
+         if(r.m.position.y>=r.h){const cols=[[0xff5d73,0xffd36b],[0x7ee0a7,0x8fb6ff],[0xffffff,0xff9f43],[0xc77dff,0xffd6ff]][Math.random()*4|0];for(let k=0;k<70;k++){const i2=pi;pi=(pi+1)%PN;const a=R(0,Math.PI*2),b=R(-1,1),s=R(6,10);pp[i2*3]=r.m.position.x;pp[i2*3+1]=r.m.position.y;pp[i2*3+2]=r.m.position.z;pv[i2*3]=Math.cos(a)*Math.sqrt(1-b*b)*s;pv[i2*3+1]=b*s+3;pv[i2*3+2]=Math.sin(a)*Math.sqrt(1-b*b)*s;pl[i2]=R(1.2,1.8);tc.set(cols[k%2]);pc[i2*3]=tc.r;pc[i2*3+1]=tc.g;pc[i2*3+2]=tc.b;}
+           tone(R(80,120),.6,'sawtooth',.08);tone(R(2000,3000),.3,'sine',.03,.05);scene.remove(r.m);g.rk.splice(i,1);
+           if(g.n>=10&&!g.rk.length)setTimeout(()=>gEnd('정말 멋진 불꽃놀이였어! 하늘이 반짝반짝하구나. 메리 크리스마스!'),1500);}}}});
+   player.position.set(0,0,4);santa.position.set(2.2,0,4.5);yaw=.3;pitch=1;
+   bigBtn('🎆<br>쏘기',()=>{const g=G;if(!g||g.n>=10)return;g.n++;const m=ball(.15,basic(0xffd36b));m.position.set(R(-10,10),1,R(-22,-12));gAdd(m);g.rk.push({m,h:R(16,26)});tone(400,.4,'sine',.05);
+     if(g.n%3===0)say(['우와~!','호호호! 예쁘다!','하나 더!','최고야!'][Math.random()*4|0],santa,1.2);});
+   say('불꽃놀이 하자! 10발 쏴 보렴!');}},
+
+ {id:'angel',icon:'👼',name:'눈 천사 만들기',where:'out',start(){
+   gStart('angel',{goal:'눈 위에 누워서 버튼을 빠르게 눌러!',time:8,n:0,move:false,
+     upd(dt){const g=this;g.time-=dt;setScore(`👼 <b>${Math.min(100,g.n*5)}%</b> · ⏱ <b>${fmt(g.time)}</b>`);player.rotation.x=-Math.PI/2;player.position.y=.4;
+       const s=Math.sin(clock*20)*(g.flap>0?1:0);g.flap-=dt;pArms[0].rotation.z=-1-s*.5;pArms[1].rotation.z=1+s*.5;
+       if(g.n>=20||g.time<=0){const ok=g.n>=20;if(ok){const sh=new THREE.Shape();sh.absellipse(0,0,1.4,1.8,0,Math.PI*2);const m=new THREE.Mesh(new THREE.ShapeGeometry(sh),lam(0xd3dcec));m.rotation.x=-Math.PI/2;m.position.set(player.position.x,.03,player.position.z-.5);village.add(m);}
+         pArms[0].rotation.z=0;pArms[1].rotation.z=0;player.position.y=0;return gEnd(ok?'우와, 예쁜 눈 천사가 생겼구나! 나도 해 볼까? 허허, 허리가…':'조금 더 빨리 휘저어 보렴! 호호호!',ok);}}});
+   player.position.set(-3,0,0);player.rotation.y=0;santa.position.set(-.5,0,-1);yaw=.6;pitch=1;
+   bigBtn('🙌<br>휘젓기',()=>{if(!G)return;G.n++;G.flap=.15;tone(500+G.n*20,.05,'sine',.05);if(G.n%4===0)burst(player.position.x+R(-1,1),.4,player.position.z+R(-1,1),6,[0xffffff]);});
+   say('눈 위에 누워서 팔다리를 휘저으면 눈 천사가 된단다!');}},
+
+ {id:'run',icon:'🏃‍♂️',name:'달리기 시합',where:'out',start(){
+   const line=new THREE.Mesh(new THREE.PlaneGeometry(10,.6),basic(0xd62839));line.rotation.x=-Math.PI/2;line.position.set(0,.04,-20);
+   gStart('run',{goal:'산타보다 먼저 빨간 결승선까지! (달리기 켜기)',go:false,move:false,slip:0,
+     upd(){setScore(`결승선까지 <b>${fmt(player.position.z+20)}</b>m`);if(this.go&&player.position.z<-20)gEnd(santa.position.z>-20?'졌다 졌어! 다리가 정말 빠르구나. 호호호!':'아슬아슬했다!');},
+     santa(dt){if(!this.go)return false;if(this.slip>0){this.slip-=dt;return false;}if(Math.random()<dt*.35){this.slip=.9;say('어이쿠! 미끄러졌다!',santa,1.2);return false;}
+       if(santa.position.z<-20){gEnd('호호호! 내가 이겼다! 300년 동안 지붕 위를 뛰어다닌 실력이란다!',true);return false;}return walkTo(santa,santa.position.x,-25,9.8,dt);}});
+   gAdd(line,village);player.position.set(-2,0,14);santa.position.set(2,0,14);player.rotation.y=Math.PI;yaw=0;
+   if(!run){run=true;$('bRun').classList.add('on');}
+   say('저 빨간 줄까지 누가 먼저 가나 시합이다!');countdown(()=>{if(G&&G.id==='run'){G.go=true;G.move=true;}});}},
+
+ /* ---- 화면 놀이 (어디서나) ---- */
+ {id:'rps',icon:'✊',name:'가위바위보',start(){
+   gStart('rps',{move:false,me:0,sa:0});const H=['✊','✌️','✋'],N=['바위','가위','보'];
+   const draw=(msg='')=>pan(`<h3>✊ 가위바위보</h3><p>3번 먼저 이기면 승리!</p><div class="big2">나 ${G.me} : ${G.sa} 산타</div><p>${msg}</p><div class="pr">${H.map((h,i)=>`<button class="pbtn" data-i="${i}">${h}<br>${N[i]}</button>`).join('')}</div>`);
+   draw();
+   panel.onclick=e=>{const b=e.target.closest('[data-i]');if(!b||!G||G.id!=='rps')return;const m=+b.dataset.i,s=Math.random()*3|0;let r;
+     if(m===s)r='비겼다!';else if((m===0&&s===1)||(m===1&&s===2)||(m===2&&s===0)){G.me++;r='이겼다! 🎉';tone(1000,.2,'triangle',.1);}else{G.sa++;r='졌다…';tone(250,.2,'sine',.08);}
+     say(`${H[s]}! `+(r==='이겼다! 🎉'?'으악 졌다!':r==='졌다…'?'호호호! 내가 이겼다!':'어라, 똑같네!'),santa,1.5);
+     draw(`나 ${H[m]} vs 산타 ${H[s]} — ${r}`);
+     if(G.me>=3||G.sa>=3){const w=G.me>=3;setTimeout(()=>gEnd(w?'가위바위보 챔피언이구나! 내 손이 다 읽혔어. 호호호!':'호호호! 산타는 가위바위보도 잘한단다!'),900);}};
+   say('가위바위보! 나 보 낼 거다~ (진짜일까?)');}},
+
+ {id:'quiz',icon:'⭕',name:'크리스마스 OX 퀴즈',start(){
+   const Q=[['크리스마스는 12월 25일이다.',1],['순록은 암컷도 뿔이 난다.',1],['북극에는 펭귄이 산다.',0],['눈 결정은 대부분 육각형 모양이다.',1],['산타 할아버지 굴뚝 연기는 무지개색이다.',0],['순록은 사슴과 동물이다.',1],['남극이 북극보다 따뜻하다.',0]];
+   gStart('quiz',{move:false,i:0,ok:0});
+   const draw=(msg='')=>{const q=Q[G.i];pan(`<h3>⭕ OX 퀴즈 ${G.i+1}/${Q.length}</h3><div class="big2" style="font-size:19px">${q[0]}</div><p>${msg}</p><div class="pr"><button class="pbtn" data-a="1" style="background:#2f9e6b">⭕</button><button class="pbtn" data-a="0" style="background:#d8303b">❌</button></div>`);};
+   draw();
+   panel.onclick=e=>{const b=e.target.closest('[data-a]');if(!b||!G||G.id!=='quiz'||G.lock)return;const right=+b.dataset.a===Q[G.i][1];if(right){G.ok++;ding();say('딩동댕! 정답!',santa,1.2);}else{tone(200,.3,'sawtooth',.06);say('땡! 호호호!',santa,1.2);}
+     G.lock=true;setTimeout(()=>{if(!G)return;G.lock=false;G.i++;if(G.i>=Q.length)return gEnd(`${Q.length}문제 중에 ${G.ok}개 맞혔구나! ${G.ok>=5?'박사님이시네! 호호호!':'잘했어! 내년엔 더 잘할 거야!'}`);draw(right?'정답!':'땡!');},800);};
+   say('크리스마스 박사인지 확인해 볼까? 호호호!');}},
+
+ {id:'memory',icon:'🃏',name:'카드 짝 맞추기',start(){
+   const E=['🎄','🎅','🦌','⛄','🎁','⭐'];let cards=[...E,...E].sort(()=>Math.random()-.5).map(e=>({e,open:false,done:false}));
+   gStart('memory',{move:false,tries:0,pick:[],lock:false});
+   const draw=()=>pan(`<h3>🃏 카드 짝 맞추기</h3><p>뒤집은 횟수 ${G.tries}</p><div class="cards">${cards.map((c,i)=>`<button class="card ${c.open||c.done?'on':''}" data-c="${i}">${c.open||c.done?c.e:'❄'}</button>`).join('')}</div>`);
+   draw();
+   panel.onclick=e=>{const b=e.target.closest('[data-c]');if(!b||!G||G.id!=='memory'||G.lock)return;const i=+b.dataset.c,c=cards[i];if(c.open||c.done)return;c.open=true;G.pick.push(i);tone(700,.08,'sine',.06);draw();
+     if(G.pick.length===2){G.tries++;const [a,b2]=G.pick;G.pick=[];if(cards[a].e===cards[b2].e){cards[a].done=cards[b2].done=true;ding();draw();if(cards.every(c=>c.done))setTimeout(()=>gEnd(`${G.tries}번 만에 다 맞혔구나! 기억력이 산타보다 좋은걸? 호호호!`),700);}
+       else{G.lock=true;setTimeout(()=>{if(!G)return;cards[a].open=cards[b2].open=false;G.lock=false;draw();},700);}}};
+   say('짝을 맞춰 보렴! 난 맨날 순록 이름도 헷갈린단다~');}},
+
+ {id:'cookie',icon:'🍪',name:'쿠키 굽기',where:'in',start(){
+   gStart('cookie',{move:false});player.position.set(0,0,-3.2);player.rotation.y=Math.PI;santa.position.set(2,0,-3);
+   timing({title:'🍪 쿠키 굽기',hint:'노릇노릇 초록 칸에서 꺼내!',btn:'🍪<br>꺼내기',rounds:3,zone:.2,speed:1,
+     result:ok=>{if(ok){ding();toast('노릇노릇 완벽! 🍪');say('음~ 냄새 좋다!',santa,1.2);}else{tone(180,.3,'sawtooth',.06);toast('앗, 탔다… 🔥');say('괜찮아, 탄 건 내가 먹으마!',santa,1.3);}},
+     done:g=>gEnd(g>=2?`쿠키 ${g}판 성공! 우유랑 먹으면 최고지. 호호호!`:'괜찮아, 쿠키는 원래 어렵단다. 맛은 최고였어!',true)});
+   say('쿠키 굽자! 너무 오래 두면 타 버린단다!');}},
+
+ {id:'marsh',icon:'🍡',name:'마시멜로 굽기',where:'in',start(){
+   gStart('marsh',{move:false});player.position.set(-1,0,-3.6);player.rotation.y=Math.PI;santa.position.set(1.4,0,-3.6);sit=true;
+   timing({title:'🍡 마시멜로 굽기',hint:'갈색이 될 때 딱! (칸이 좁아요)',btn:'🍡<br>빼기',rounds:3,zone:.12,speed:1.3,
+     result:ok=>{burst(0,1.5,-RD/2+1.8,ok?20:10,ok?[0xffd36b,0xfff1a0]:[0x222222,0x555555],2);if(ok){ding();say('겉바속촉! 완벽해!',santa,1.3);}else{tone(180,.3,'sawtooth',.06);say('까맣게 탔다! 호호호!',santa,1.3);}},
+     done:g=>{sit=false;gEnd(`마시멜로 ${g}개 성공! 벽난로 앞에서 먹으니 꿀맛이구나~`,true);}});
+   say('벽난로에 마시멜로 구워 먹자꾸나!');}},
+
+ {id:'wrap',icon:'🎀',name:'선물 포장 대작전',start(){
+   gStart('wrap',{move:false,n:0,time:10});
+   const draw=()=>pan(`<h3>🎀 선물 포장 대작전</h3><p>10초 안에 40번 눌러서 포장 완성!</p><div class="tbar"><i style="left:0;width:${Math.min(100,G.n/40*100)}%;background:#ff5d73"></i></div><p class="sm">${G.n} / 40</p>`);
+   draw();bigBtn('🎀<br>포장!',()=>{if(!G||G.id!=='wrap')return;G.n++;tone(600+G.n*10,.04,'square',.04);draw();if(G.n%10===0)say(['빠르다!','오오!','손이 안 보여!','거의 다 됐다!'][G.n/10-1],santa,.8);if(G.n>=40)gEnd('우와, 10초 만에 포장 끝! 엘프들보다 빠르구나. 호호호!');});
+   G.upd=dt=>{G.time-=dt;setScore(`⏱ <b>${fmt(G.time)}</b>`);if(G.time<=0)gEnd(`${G.n}번이나 눌렀구나! 리본이 조금 삐뚤지만 괜찮아~`,G.n>0);};
+   say('엘프들이 다 퇴근했단다! 선물 포장 좀 도와주렴!');}},
+
+ {id:'carol',icon:'🎵',name:'캐럴 리듬 게임',start(){
+   const MEL=[[659,1],[659,1],[659,2],[659,1],[659,1],[659,2],[659,1],[784,1],[523,1.5],[587,.5],[659,4]];
+   const notes=[];let tt=1.5;for(const [f,d] of MEL){notes.push({f,t:tt,hit:false,miss:false});tt+=d*.42;}
+   gStart('carol',{move:false,time:0,score:0,end:tt+1});
+   pan(`<h3>🎵 캐럴 리듬 게임</h3><p>음표가 금색 선에 닿을 때 눌러!</p><div class="lane" id="lane"><u></u></div><p class="sm" id="judge">&nbsp;</p>`);
+   const lane=$('lane');notes.forEach((n,i)=>{const d=document.createElement('i');d.textContent='♪';lane.appendChild(d);n.el=d;});
+   bigBtn('🎵<br>탭!',()=>{if(!G||G.id!=='carol')return;let best=null,bd=9;for(const n of notes)if(!n.hit&&!n.miss){const d=Math.abs(n.t-G.time);if(d<bd){bd=d;best=n;}}
+     const j=$('judge');if(best&&bd<.25){best.hit=true;best.el.style.opacity=0;tone(best.f,.3,'triangle',.12);const p=bd<.1?2:1;G.score+=p;j.textContent=p===2?'퍼펙트! ✨':'좋아요!';}else{j.textContent='삐끗!';tone(150,.1,'sawtooth',.04);}});
+   G.upd=dt=>{G.time+=dt;for(const n of notes){const x=(n.t-G.time)*180+40;n.el.style.left=x+'px';if(!n.hit&&!n.miss&&G.time-n.t>.25){n.miss=true;n.el.style.opacity=.25;}}
+     setScore(`점수 <b>${G.score}</b>/${notes.length*2}`);santa.userData.arms[0].rotation.z=-.2-Math.abs(Math.sin(G.time*7.5))*.8;
+     if(G.time>G.end)gEnd(G.score>=16?'완벽한 캐럴이었어! 같이 노래하니 정말 신나는구나. 호호호!':`${G.score}점! 노래는 즐거우면 그만이란다~`,true);};
+   say('징글벨~ 징글벨~ 같이 노래하자!');}},
+
+ {id:'updown',icon:'🔢',name:'업다운 숫자 맞히기',start(){
+   const ans=1+Math.random()*50|0;gStart('updown',{move:false,cur:'',tries:0,msg:'1부터 50 사이 숫자를 생각했단다!'});
+   const draw=()=>pan(`<h3>🔢 업다운</h3><p>${G.msg}</p><div class="big2">${G.cur||'?'}</div><p class="sm">시도 ${G.tries}/7</p><div class="pad">${[1,2,3,4,5,6,7,8,9,'←',0,'확인'].map(k=>`<button class="pbtn" data-k="${k}">${k}</button>`).join('')}</div>`);
+   draw();
+   panel.onclick=e=>{const b=e.target.closest('[data-k]');if(!b||!G||G.id!=='updown')return;const k=b.dataset.k;tone(800,.04,'sine',.05);
+     if(k==='←')G.cur=G.cur.slice(0,-1);else if(k==='확인'){const v=+G.cur;if(!v)return;G.tries++;G.cur='';
+       if(v===ans)return gEnd(`정답! ${ans}이었단다. ${G.tries}번 만에 맞히다니 내 마음을 읽었구나! 호호호!`);
+       G.msg=v<ans?`${v}보다 <b>업!</b> ⬆️`:`${v}보다 <b>다운!</b> ⬇️`;say(v<ans?'업! 더 크단다~':'다운! 더 작단다~',santa,1.3);
+       if(G.tries>=7)return gEnd(`호호호! 정답은 ${ans}이었단다. 다음엔 맞힐 수 있을 거야!`,true);}
+     else if(G.cur.length<2)G.cur+=k;draw();};
+   say('내가 생각한 숫자를 맞혀 보렴! 7번 안에!');}}
+];
+PLAY_INIT();
+function PLAY_INIT(){GAMES.forEach(g=>PLAY[g.id]=PLAY[g.id]||false);}
+function startGame(id){
+  if(!invited){toast('먼저 산타를 만나 인사해요!');return;}
+  if(state!=='walk'){toast('지금 하는 놀이를 먼저 끝내요!');return;}
+  const g=GAMES.find(x=>x.id===id);$('mission').classList.add('fold');closeDlg();
+  if(riding&&g.id!=='race'&&g.id!=='deer')dismount();
+  if(g.where&&g.where!==where){fade(()=>{setWhere(g.where);g.start();});return;}
+  g.start();
+}
+function gameList(){$('gList').innerHTML=GAMES.map(g=>`<button data-g="${g.id}"><span>${g.icon}</span>${g.name}${PLAY[g.id]?'<em>✅</em>':''}</button>`).join('')+`<button data-g="sleep"><span>🌙</span>오늘은 그만 놀기</button>`;}
+$('gList').addEventListener('pointerdown',e=>e.stopPropagation());
+$('gList').addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(!b)return;au();
+  if(b.dataset.g==='sleep'){if(!invited){toast('먼저 산타를 만나 인사해요!');return;}$('mission').classList.add('fold');dialog('산타','벌써 잘 시간이구나! 오늘 정말 재밌었다. 마지막으로 코코아 한 잔 할까?',[['더 놀래요!',closeDlg],['좋아요, 잘 자요!',()=>{closeDlg();ending('win');},true]]);return;}
+  startGame(b.dataset.g);});
+
 /* ---- 루프 ---- */
 const look=new THREE.Vector3(),camT=new THREE.Vector3();
 let last=performance.now();
@@ -539,7 +829,7 @@ function frame(now){
   let kx=jx,ky=jy;
   if(state!=='dance'){if(keys.KeyA||keys.ArrowLeft)kx=-1;if(keys.KeyD||keys.ArrowRight)kx=1;if(keys.KeyW||keys.ArrowUp)ky=-1;if(keys.KeyS||keys.ArrowDown)ky=1;}
   const talking=!$('dlg').classList.contains('hide');
-  const canMove=(state==='walk'||state==='fight'||state==='hide')&&!talking;
+  const canMove=(state==='walk'||state==='fight'||state==='hide'||(state==='game'&&G&&G.move))&&!talking;
   const mv=canMove?Math.hypot(kx,ky):0;
   if(mv>.08&&sit&&fireT<=0){sit=false;$('bSit').classList.remove('on');}
   const sp=(sit?0:riding?13:run?(where==='in'?7:11):(where==='in'?4:5.5))*Math.min(1,mv);
@@ -550,6 +840,7 @@ function frame(now){
     const [nx,nz]=collide(player.position.x+dx/m*sp*dt,player.position.z+dz/m*sp*dt);
     player.position.x=nx;player.position.z=nz;turn(player,Math.atan2(dx,dz),dt*12);walkT+=dt*sp*1.6;moving=true;
   }
+  pMoving=moving;if(state==='game'&&G&&G.upd)G.upd(dt);
   /* 플레이어 자세 */
   const sw=Math.sin(walkT)*(moving?.8:0);
   pArms[0].rotation.x=sw;pArms[1].rotation.x=pArms[1].rotation.x<-1?pArms[1].rotation.x+dt*8:-sw;
@@ -564,13 +855,14 @@ function frame(now){
 
   /* 산타 */
   const S=santa.userData;let sMove=false;
-  if(state==='walk'&&invited){
+  if((state==='walk'||(state==='game'&&G&&!G.santa))&&invited){
     const ang=player.rotation.y+2.4,tx=player.position.x+Math.sin(ang)*2.4,tz=player.position.z+Math.cos(ang)*2.4;
     const dd=santa.position.distanceTo(player.position);
     sMove=dd>3.2?walkTo(santa,tx,tz,Math.min(14,dd*2),dt):false;
     if(!sMove)turn(santa,Math.atan2(player.position.x-santa.position.x,player.position.z-santa.position.z),dt*3);
     if(sit&&!sMove){S.legs.forEach(l=>l.rotation.x=-1.4);S.body.position.y=-.7;}else S.body.position.y=0;
     chatT-=dt;if(chatT<=0&&bubT<=0){chatT=R(7,12);if(where==='out'&&Math.random()<.3&&deer.visible)say(DCHAT[Math.random()*DCHAT.length|0],deer,1.6);else say(CHAT[Math.random()*CHAT.length|0]);}
+  }else if(state==='game'&&G&&G.santa){sMove=G.santa(dt);
   }else if(state==='walk'&&!invited){turn(santa,Math.atan2(player.position.x-santa.position.x,player.position.z-santa.position.z),dt*2);
     if(player.position.distanceTo(santa.position)<9){chatT-=dt;if(chatT<=0&&bubT<=0){chatT=6;say('어이~ 거기 너! 이리 와 보렴! 호호호!');}}}
   else if(state==='fight'){
@@ -653,7 +945,7 @@ function frame(now){
   if(bigT>0){bigT-=dt;if(bigT<=0)$('bigTxt').style.opacity=0;}
   renderer.render(scene,cam);
 }
-show('mission',true);mText('산타를 만나자.');
+show('mission',true);mText('산타를 만나자.');ui();
 $('mission').addEventListener('pointerdown',e=>{e.stopPropagation();$('mission').classList.toggle('fold');});
 cam.position.set(0,6,16);
 requestAnimationFrame(frame);
