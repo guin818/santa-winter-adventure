@@ -17,7 +17,8 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 #title{position:fixed;top:calc(env(safe-area-inset-top) + 34px);left:0;right:0;text-align:center;pointer-events:none;transition:opacity .6s}
 #title b{display:block;font-size:clamp(17px,5vw,30px);letter-spacing:.32em;font-weight:800;text-shadow:0 0 18px rgba(140,180,255,.9)}
 #title i{display:block;font-style:normal;margin-top:6px;font-size:clamp(11px,3vw,17px);letter-spacing:.36em;font-weight:700;color:var(--ice);text-shadow:0 0 12px rgba(140,180,255,.8)}
-#mission{position:fixed;top:calc(env(safe-area-inset-top) + 14px);left:14px;background:var(--glass);border:1px solid var(--line);border-radius:14px;padding:10px 14px;min-width:170px;pointer-events:none;transition:opacity .4s}
+#mission{position:fixed;top:calc(env(safe-area-inset-top) + 14px);left:14px;background:var(--glass);border:1px solid var(--line);border-radius:14px;padding:10px 14px;min-width:170px;cursor:pointer;transition:opacity .4s}
+#mission small::after{content:" ▾"}#mission.fold small::after{content:" ▸"}#mission.fold{min-width:0;padding:7px 12px}#mission.fold b,#mission.fold span,#mission.fold em{display:none}
 #mission small{display:block;font-size:11px;letter-spacing:.18em;color:var(--gold);font-weight:800}
 #mission b{display:block;font-size:16px;margin-top:2px}
 #mission span{display:block;font-size:13px;color:var(--ice)}
@@ -73,7 +74,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 <body>
 <canvas id="c"></canvas>
 <div id="title"><b>SANTA'S WINTER ADVENTURE</b><i>THE NIGHT OF PRESENTS</i></div>
-<div id="mission" class="hide"><small>✦ CHRISTMAS MISSION</small><b>산타랑 놀기</b><span id="mCount">❄ 눈싸움 · 🙈 숨바꼭질 · 💃 댄스</span><em id="mText">산타를 만나자.</em></div>
+<div id="mission" class="hide fold"><small>✦ CHRISTMAS MISSION</small><b>산타랑 놀기</b><span id="mCount">❄ 눈싸움 · 🙈 숨바꼭질 · 💃 댄스</span><em id="mText">산타를 만나자.</em></div>
 <div id="joy"><div id="knob"></div></div>
 <div id="acts"><button class="btn" id="bSit">앉기</button><button class="btn" id="bRun">달리기</button></div>
 <button id="talkBtn" class="hide">산타와 대화하기 (E)</button>
@@ -653,6 +654,7 @@ function frame(now){
   renderer.render(scene,cam);
 }
 show('mission',true);mText('산타를 만나자.');
+$('mission').addEventListener('pointerdown',e=>{e.stopPropagation();$('mission').classList.toggle('fold');});
 cam.position.set(0,6,16);
 requestAnimationFrame(frame);
 const ld=$('load');ld.style.transition='opacity .5s';ld.style.opacity=0;setTimeout(()=>ld.remove(),600);
